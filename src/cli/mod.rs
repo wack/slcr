@@ -17,6 +17,7 @@ mod query;
 mod render;
 mod runtime;
 mod slice;
+mod theme;
 mod tools;
 mod version;
 pub(crate) mod vet;

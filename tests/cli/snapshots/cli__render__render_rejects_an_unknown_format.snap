@@ -1,0 +1,21 @@
+---
+source: tests/cli/render.rs
+info:
+  program: slcr
+  args:
+    - render
+    - "--format"
+    - pdf
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: invalid value 'pdf' for '--format <FORMAT>'
+  [possible values: markdown, html]
+
+For more information, try '--help'.

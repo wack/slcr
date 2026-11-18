@@ -527,7 +527,7 @@ With `app/lib/.validators.slcr.toml` and no `repo/lib`, `slcr vet --slcr-dir app
 <a id="REQ-020"></a>
 ### 1.4 render
 
-`slcr` MUST have a `render` subcommand that renders a specification as canonical Markdown, so that people can read it, and review changes to it, wherever they read code.
+`slcr` MUST have a `render` subcommand that renders a specification as canonical Markdown, so that people can read it, and review changes to it, wherever they read code, or on request as a themed HTML page, so that they can read it in a browser.
 
 *Rationale:* A rendering committed beside its specification shows up readably on GitHub and in code review, where the YAML, JSON, or TOML of a large graph does not.
 
@@ -538,6 +538,11 @@ All of the following must hold:
 - [Replaces only its own output](#REQ-023)
 - [Reports findings](#REQ-024)
 - [Expects no diff](#REQ-025)
+- [Renders HTML on request](#REQ-112)
+- [Marks up the HTML for themes](#REQ-113)
+- [Shows raw HTML in prose as text](#REQ-114)
+- [Chooses a theme](#REQ-115)
+- [Lists the themes](#REQ-116)
 - [render usage](#REQ-026)
 
 *Terms:* [Rendering](#TERM-011)
@@ -663,8 +668,120 @@ A specification with a violation fails to render, with the violation on stderr a
 
 `slcr render --expect-no-diff --force` is a usage error.
 
+<a id="REQ-112"></a>
+#### 1.4.6 Renders HTML on request
+
+`slcr render --format html [FILE]` MUST render the specification as one self-contained HTML page that holds what the canonical Markdown holds, in the same order, with the styles of its theme embedded, the same specification and theme always rendering to the same bytes. By default it MUST write it beside FILE, named as the Markdown would be but ending in `.html`. `--format markdown`, the default, renders Markdown. Every other option MUST work for HTML as it does for Markdown, and the page MUST begin with the comment that marks a file `slcr` generated.
+
+*Rationale:* Markdown looks as good as the viewer that renders it, and some editors' viewers render it poorly. A page that carries its own styles reads the same in every browser.
+
+*Terms:* [Rendering](#TERM-011), [Theme](#TERM-020)
+
+*Acceptance criteria:*
+
+<a id="AC-271"></a>**Renders the canon example as HTML**
+
+`slcr render --format html` beside the canon `todo-api` example in `SPEC.slcr.toml` writes `SPEC.html` holding exactly the golden rendering `tests/fixtures/todo-api.html`, and nothing else.
+
+<a id="AC-272"></a>**Guards its HTML as it guards its Markdown**
+
+`slcr render --format html` refuses to replace a hand-written `SPEC.html` unless forced, and `slcr render --format html --expect-no-diff` reports `SPEC.html: up to date` when it is.
+
+<a id="AC-273"></a>**Rejects an unknown format**
+
+`slcr render --format pdf` is a usage error listing `markdown` and `html`.
+
+<a id="REQ-113"></a>
+#### 1.4.7 Marks up the HTML for themes
+
+The HTML MUST mark up a rendering with these classes and attributes, so that a theme can style it:
+
+- The page's `body` has the class `slcr`, and holds a `main.slcr-document` whose `data-spec` is the specification's name.
+- Every Section, Requirement, and the Glossary is a `section.slcr-node` with the class `slcr-section`, `slcr-requirement`, or `slcr-glossary` and a `data-depth`, its depth in the containment tree. A requirement's also has a `data-modality`, its modality in lowercase with a dash for a space, and, if it has one, a `data-refinement`: `and`, `or`, or `xor`. Under it, the node's own content is a `div.slcr-entry` whose `id` is the node's ID, and the nodes nested in it follow that `div`.
+- A node's heading is an `h1` to `h6` for its depth, or a `p` with `role="heading"` and an `aria-level` below the sixth level, with the class `slcr-heading`. Its number, if it has one, is a `span.slcr-number`, and its title a `span.slcr-title`.
+- Prose is in a `div.slcr-prose`, and a rationale is an `aside.slcr-rationale`. The refinement sentence and its list are a `div.slcr-refinement` with the requirement's `data-refinement`. The Refines, Depends on, Terms, Also called, and In lines are each a `p.slcr-meta` with a `data-label` of `refines`, `depends-on`, `terms`, `also-called`, or `in`. The acceptance criteria are a `div.slcr-criteria` holding a `div.slcr-criterion` for each, whose `id` is the criterion's ID and whose title is a `p.slcr-criterion-title`.
+- Each label, such as "Rationale", "Acceptance criteria", the refinement sentence, or a line's label, has the class `slcr-label`.
+- A cross-reference is an `a.slcr-ref` with a `data-kind` of `requirement`, `section`, or `term`; one to a node that a slice leaves out is a `span.slcr-ref.slcr-ref-excluded` instead.
+- The Glossary's terms are a `dl.slcr-terms` whose `dt` elements carry each term's ID.
+- A slice's "Related requirements" heading is an `h2.slcr-related`, and the page ends with a `footer.slcr-generated` that says what generated it.
+
+Changing any of these MUST be treated as a breaking change to the themes written against them.
+
+*Rationale:* A theme is CSS written against these names. The markup is the contract between `slcr` and every theme, so it is specified, not left to the renderer.
+
+*Depends on:* [Renders HTML on request](#REQ-112)
+
+*Terms:* [Theme](#TERM-020)
+
+*Acceptance criteria:*
+
+<a id="AC-274"></a>**Marks up every kind of node**
+
+A specification with a Section, an AND requirement with a rationale, dependencies, terms, and acceptance criteria, a MAY requirement refining it, a requirement deep enough for a seventh heading level, and a Glossary term with an alias renders HTML holding each class and attribute that applies, the seventh level as a `p` with `aria-level="7"`.
+
+<a id="REQ-114"></a>
+#### 1.4.8 Shows raw HTML in prose as text
+
+When it renders HTML, `slcr` MUST convert the specification's prose from Markdown as GitHub does, with tables, strikethrough, and task lists, except that raw HTML in the prose MUST appear as text rather than become markup, and a link or image whose URL has a scheme other than `http`, `https`, or `mailto` MUST appear as its text alone.
+
+*Rationale:* GitHub strips dangerous markup from a Markdown file it displays, but a browser runs whatever a page holds. A specification can come from anyone, such as through a server that stores them, so rendering it must not run its author's scripts.
+
+*Depends on:* [Renders HTML on request](#REQ-112)
+
+*Acceptance criteria:*
+
+<a id="AC-275"></a>**Escapes a script**
+
+A requirement whose body holds `<script>alert(1)</script>` and a link to `javascript:alert(1)` renders HTML that shows that text and the link's text, and holds no `script` element and no `javascript:` link.
+
+<a id="AC-276"></a>**Renders GitHub's Markdown**
+
+A body holding emphasis, inline code, a fenced code block, a table, and strikethrough renders HTML with `em`, `code`, `pre`, `table`, and `del` elements.
+
+<a id="REQ-115"></a>
+#### 1.4.9 Chooses a theme
+
+`slcr render --format html --theme THEME` MUST embed THEME's styles after `slcr`'s base styles, where THEME is the name of a built-in theme or the path of a CSS file. Without `--theme`, the theme MUST be the one `SLCR_THEME` names, if it is set, and otherwise `default`. An unknown name MUST fail, listing the built-in themes, and a file that can't be read MUST fail. `--theme` MUST fail when the format is Markdown, which `SLCR_THEME` MUST NOT change.
+
+*Rationale:* Built-in themes make a good page without any CSS. A file lets a project match its own look, and the environment variable lets a person keep their choice without repeating it.
+
+*Depends on:* [Renders HTML on request](#REQ-112)
+
+*Terms:* [Theme](#TERM-020)
+
+*Acceptance criteria:*
+
+<a id="AC-277"></a>**Takes the theme from the environment**
+
+With `SLCR_THEME=paper`, `slcr render --format html` embeds the `paper` theme, and `slcr render --format html --theme default` the `default` theme.
+
+<a id="AC-278"></a>**Embeds a CSS file**
+
+`slcr render --format html --theme brand.css` embeds the contents of `brand.css` after the base styles.
+
+<a id="AC-279"></a>**Rejects an unknown theme**
+
+`slcr render --format html --theme neon` fails, listing the built-in themes, and `--theme missing.css` fails, saying it could not read it. Neither writes a file.
+
+<a id="AC-280"></a>**Themes only HTML**
+
+`slcr render --theme paper` fails, with help to add `--format html`, and writes nothing; with `SLCR_THEME=paper`, `slcr render` writes the golden Markdown.
+
+<a id="REQ-116"></a>
+#### 1.4.10 Lists the themes
+
+`slcr render --list-themes` MUST write the built-in themes, at least `default` and `paper`, to stdout, one per line with what it looks like, read no specification, and write no file.
+
+*Terms:* [Theme](#TERM-020)
+
+*Acceptance criteria:*
+
+<a id="AC-281"></a>**Lists the built-in themes**
+
+`slcr render --list-themes`, with no specification present, lists `default` and `paper` and exits with status 0.
+
 <a id="REQ-026"></a>
-#### 1.4.6 render usage
+#### 1.4.11 render usage
 
 `slcr render` MUST take at most one FILE, MUST fail on a FILE that can't be read or names no supported format, and MUST describe itself, its arguments, and its options when given `--help`.
 
@@ -674,7 +791,7 @@ A specification with a violation fails to render, with the violation on stderr a
 
 <a id="AC-075"></a>**Describes itself**
 
-`slcr render --help` describes FILE and its default, `--output`, `--force`, and `--expect-no-diff`.
+`slcr render --help` describes FILE and its default, `--output`, `--force`, `--expect-no-diff`, `--format`, `--theme`, and `--list-themes`.
 
 <a id="AC-076"></a>**Takes at most one file**
 
@@ -882,6 +999,7 @@ All of the following must hold:
 - [Writes the slice](#REQ-035)
 - [Slices only a sound specification](#REQ-036)
 - [Names one requirement](#REQ-037)
+- [Slices as HTML on request](#REQ-117)
 - [slice usage](#REQ-038)
 
 *Terms:* [Slice](#TERM-013)
@@ -949,8 +1067,23 @@ REQUIREMENT MUST be a requirement ID spelled canonically, such as `REQ-005`; any
 
 `slcr slice SEC-001` is a usage error saying that it is not a valid requirement ID.
 
+<a id="REQ-117"></a>
+#### 1.6.4 Slices as HTML on request
+
+`slcr slice REQUIREMENT --format html [FILE]` MUST write the slice to stdout as an HTML page that holds what the Markdown slice holds, marked up and themed as `slcr render --format html` marks up and themes a rendering, `--theme` and `SLCR_THEME` included. `--format markdown` is the default.
+
+*Depends on:* [Marks up the HTML for themes](#REQ-113), [Chooses a theme](#REQ-115)
+
+*Terms:* [Slice](#TERM-013), [Theme](#TERM-020)
+
+*Acceptance criteria:*
+
+<a id="AC-282"></a>**Matches the golden HTML slice**
+
+`slcr slice REQ-005 --format html` beside the canon example writes exactly the golden file `tests/fixtures/todo-api.REQ-005.html` to stdout and creates no file.
+
 <a id="REQ-038"></a>
-#### 1.6.4 slice usage
+#### 1.6.5 slice usage
 
 `slcr slice` MUST require a REQUIREMENT, take at most one FILE, fail on a FILE that can't be read or names no supported format, and describe itself, its arguments, and its options when given `--help`.
 
@@ -960,7 +1093,7 @@ REQUIREMENT MUST be a requirement ID spelled canonically, such as `REQ-005`; any
 
 <a id="AC-115"></a>**Describes itself**
 
-`slcr slice --help` describes REQUIREMENT, and FILE and its default.
+`slcr slice --help` describes REQUIREMENT, FILE and its default, `--format`, and `--theme`.
 
 <a id="AC-116"></a>**Requires a requirement**
 
@@ -1935,7 +2068,7 @@ A project whose only pattern is `docs/*.slcr.toml` and whose one specification i
 <a id="REQ-088"></a>
 #### 3.1.3 Renders, slices, and queries as the CLI does
 
-The library MUST render a specification, slice one of its requirements, and run a GQL query against it, producing the bytes `slcr render`, `slcr slice`, and `slcr query --format json` write for the same document, and MUST report a query that can't run with the diagnostic `slcr query` reports.
+The library MUST render a specification, slice one of its requirements, and run a GQL query against it, producing the bytes `slcr render`, `slcr slice`, and `slcr query --format json` write for the same document, in Markdown or in HTML with any theme, and MUST report a query that can't run with the diagnostic `slcr query` reports.
 
 *Depends on:* [render](#REQ-020), [query](#REQ-027), [slice](#REQ-034)
 
@@ -1948,6 +2081,10 @@ Rendering the canon `todo-api` example gives the bytes of the golden `todo-api.m
 <a id="AC-221"></a>**Slices as slice does**
 
 The slice of REQ-005 of the canon example is the golden `todo-api.REQ-005.md`, and slicing REQ-999 fails naming it.
+
+<a id="AC-283"></a>**Renders and slices HTML as the CLI does**
+
+Rendering the canon example as HTML with the `default` theme gives the bytes of the golden `todo-api.html`, and its slice of REQ-005 those of `todo-api.REQ-005.html`.
 
 <a id="AC-222"></a>**Queries as query does**
 
@@ -2328,7 +2465,7 @@ The directory a project's validators check: the root of the code its specificati
 <dt><a id="TERM-011"></a>Rendering</dt>
 <dd>
 
-The canonical Markdown of a specification: a comment saying that `slcr` generated it, then every Section and Requirement as a numbered heading, in document order, with its body, rationale, refinements, dependencies, terms, and acceptance criteria, and finally the Glossary. Every node is preceded by a hidden anchor named by its ID, and every cross-reference is a link to one, so IDs never appear in the visible text.
+The canonical Markdown of a specification, or the HTML page that holds the same on request: a comment saying that `slcr` generated it, then every Section and Requirement as a numbered heading, in document order, with its body, rationale, refinements, dependencies, terms, and acceptance criteria, and finally the Glossary. Every node is preceded by a hidden anchor named by its ID, and every cross-reference is a link to one, so IDs never appear in the visible text.
 
 </dd>
 <dt><a id="TERM-002"></a>Requirements file</dt>
@@ -2367,6 +2504,12 @@ The part of a specification that one requirement needs, rendered like the whole 
 <dd>
 
 An SLCR requirements document: a named tree of Sections and Requirements, the acceptance criteria of those Requirements, the cross edges between them (`refines`, `dependsOn`, and `usesTerm`), and a Glossary of Terms. Its name, such as `todo-api`, qualifies its requirements' IDs elsewhere, as in `todo-api/REQ-002`.
+
+</dd>
+<dt><a id="TERM-020"></a>Theme</dt>
+<dd>
+
+The CSS an HTML rendering embeds after `slcr`'s base styles: a built-in theme chosen by name, or a CSS file. A theme styles the documented markup of a rendering and changes nothing else in it.
 
 </dd>
 <dt><a id="TERM-014"></a>Tool</dt>

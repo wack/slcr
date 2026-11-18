@@ -1,10 +1,17 @@
-//! `slcr render [FILE] [-o PATH] [--force] [--expect-no-diff]`.
+//! `slcr render [FILE] [-o PATH] [--format FORMAT] [--theme THEME]
+//! [--force] [--expect-no-diff]`, and `slcr render --list-themes`.
 //!
 //! What the canon example renders to is pinned byte for byte by
-//! `tests/fixtures/todo-api.md`; these tests pin what the command reports
-//! and which files it writes.
+//! `tests/fixtures/todo-api.md` and, as HTML, `tests/fixtures/todo-api.html`;
+//! these tests pin what the command reports and which files it writes.
 
-use super::{TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, with_violation, with_warning};
+use super::{
+    TODO_API_HTML, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, body, with_violation,
+    with_warning,
+};
+
+/// A specification with every kind of node the HTML marks up.
+const MARKUP_YAML: &str = include_str!("../fixtures/markup.spec.yaml");
 
 /// A workspace holding the canon example at the well-known path.
 fn canon() -> Workspace {
@@ -178,4 +185,207 @@ fn expect_no_diff_cannot_compare_stdout() {
 fn expect_no_diff_conflicts_with_force() {
     let workspace = canon();
     assert_cmd_snapshot!(workspace.slcr(&["render", "--expect-no-diff", "--force"]));
+}
+
+// HTML
+
+#[test]
+fn render_writes_html_beside_the_well_known_file() {
+    let workspace = canon();
+    assert_cmd_snapshot!(workspace.slcr(&["render", "--format", "html"]));
+    assert_eq!(workspace.files(), ["SPEC.html", "SPEC.slcr.toml"]);
+    assert_eq!(workspace.read("SPEC.html"), TODO_API_HTML);
+}
+
+#[test]
+fn render_guards_its_html_as_it_guards_its_markdown() {
+    let workspace = canon();
+    workspace.file("SPEC.html", "<p>Hand-written</p>\n");
+    assert_cmd_snapshot!(
+        "html_refused",
+        workspace.slcr(&["render", "--format", "html"])
+    );
+    assert_eq!(workspace.read("SPEC.html"), "<p>Hand-written</p>\n");
+    workspace
+        .slcr(&["render", "--format", "html", "--force"])
+        .output()
+        .unwrap();
+    assert_eq!(workspace.read("SPEC.html"), TODO_API_HTML);
+    assert_cmd_snapshot!(
+        "html_up_to_date",
+        workspace.slcr(&["render", "--format", "html", "--expect-no-diff"])
+    );
+}
+
+#[test]
+fn render_rejects_an_unknown_format() {
+    assert_cmd_snapshot!(canon().slcr(&["render", "--format", "pdf"]));
+}
+
+/// What `slcr render --format html` writes to stdout for `yaml`, with
+/// `args` after it.
+fn html_of(yaml: &str, args: &[&str]) -> String {
+    let workspace = Workspace::new();
+    workspace.file("spec.yaml", yaml);
+    let mut argv = vec!["render", "spec.yaml", "--format", "html", "-o", "-"];
+    argv.extend_from_slice(args);
+    let output = workspace.slcr(&argv).output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn render_marks_up_every_kind_of_node() {
+    let html = html_of(MARKUP_YAML, &[]);
+    let html = body(&html);
+    for markup in [
+        r##"<body class="slcr">"##,
+        r##"<main class="slcr-document" data-spec="markup">"##,
+        r##"<section class="slcr-node slcr-section" data-depth="0">"##,
+        r##"<div class="slcr-entry" id="SEC-001">"##,
+        r##"<h1 class="slcr-heading"><span class="slcr-title">Markup</span></h1>"##,
+        r##"<section class="slcr-node slcr-section" data-depth="1">"##,
+        r##"<section class="slcr-node slcr-requirement" data-depth="2" data-modality="must" data-refinement="and">"##,
+        r##"<h3 class="slcr-heading"><span class="slcr-number">1.1</span> <span class="slcr-title">Accepts tokens</span></h3>"##,
+        r##"<section class="slcr-node slcr-requirement" data-depth="3" data-modality="may">"##,
+        r##"<section class="slcr-node slcr-requirement" data-depth="2" data-modality="should">"##,
+        r##"<section class="slcr-node slcr-requirement" data-depth="6" data-modality="must-not">"##,
+        r##"<p class="slcr-heading" role="heading" aria-level="7"><span class="slcr-number">1.1.2.1.1.1</span> <span class="slcr-title">Level seven</span></p>"##,
+        r##"<div class="slcr-prose">"##,
+        r##"<aside class="slcr-rationale">"##,
+        r##"<p class="slcr-label">Rationale</p>"##,
+        r##"<div class="slcr-refinement" data-refinement="and">"##,
+        r##"<p class="slcr-label">All of the following must hold:</p>"##,
+        r##"<p class="slcr-meta" data-label="depends-on"><span class="slcr-label">Depends on</span> <a class="slcr-ref" data-kind="requirement" href="#REQ-010">Stores tokens</a></p>"##,
+        r##"<p class="slcr-meta" data-label="terms"><span class="slcr-label">Terms</span> <a class="slcr-ref" data-kind="term" href="#TERM-001">Token</a></p>"##,
+        r##"<div class="slcr-criteria">"##,
+        r##"<p class="slcr-label">Acceptance criteria</p>"##,
+        r##"<div class="slcr-criterion" id="AC-001">"##,
+        r##"<p class="slcr-criterion-title">Accepts a valid token</p>"##,
+        r##"<section class="slcr-node slcr-glossary" data-depth="1">"##,
+        r##"<dl class="slcr-terms">"##,
+        r##"<dt id="TERM-001">Token</dt>"##,
+        r##"<p class="slcr-meta" data-label="also-called"><span class="slcr-label">Also called</span> Bearer token</p>"##,
+        r##"<footer class="slcr-generated">"##,
+    ] {
+        assert!(html.contains(markup), "{markup} is missing from {html}");
+    }
+}
+
+#[test]
+fn render_shows_raw_html_in_prose_as_text() {
+    let yaml = TODO_API_YAML.replace(
+        "There MUST be a controller for TodoListItem.",
+        "There MUST be a controller. <script>alert(1)</script> [Run](javascript:alert(1))",
+    );
+    let html = html_of(&yaml, &[]);
+    let html = body(&html);
+    assert!(
+        html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"),
+        "{html}"
+    );
+    assert!(html.contains(" Run</p>"), "{html}");
+    assert!(!html.contains("<script"), "{html}");
+    assert!(!html.contains("javascript:"), "{html}");
+}
+
+#[test]
+fn render_converts_github_markdown() {
+    let prose = "There MUST be a controller with *emphasis* and `code`.\n\n\
+                 ```rust\nfn main() {}\n```\n\n\
+                 | a | b |\n|---|---|\n| 1 | 2 |\n\n~~gone~~";
+    let yaml = TODO_API_YAML.replace(
+        "body: There MUST be a controller for TodoListItem.",
+        &format!("body: {}", serde_json::to_string(prose).unwrap()),
+    );
+    assert_ne!(yaml, TODO_API_YAML);
+    let html = html_of(&yaml, &[]);
+    let html = body(&html);
+    for element in ["<em>", "<code>", "<pre>", "<table>", "<del>"] {
+        assert!(html.contains(element), "{element} is missing from {html}");
+    }
+}
+
+/// The comment that begins each built-in theme's styles.
+fn theme_marker(name: &str) -> String {
+    format!("slcr theme \"{name}\"")
+}
+
+#[test]
+fn render_takes_the_theme_from_the_environment() {
+    let workspace = canon();
+    let output = workspace
+        .slcr(&["render", "--format", "html", "-o", "-"])
+        .env("SLCR_THEME", "paper")
+        .output()
+        .unwrap();
+    let html = String::from_utf8(output.stdout).unwrap();
+    assert!(html.contains(&theme_marker("paper")));
+    assert!(!html.contains(&theme_marker("default")));
+
+    let output = workspace
+        .slcr(&[
+            "render", "--format", "html", "-o", "-", "--theme", "default",
+        ])
+        .env("SLCR_THEME", "paper")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), TODO_API_HTML);
+}
+
+#[test]
+fn render_embeds_a_css_file() {
+    let workspace = canon();
+    workspace.file("brand.css", "body.slcr { --slcr-accent: rebeccapurple; }\n");
+    let output = workspace
+        .slcr(&[
+            "render",
+            "--format",
+            "html",
+            "-o",
+            "-",
+            "--theme",
+            "brand.css",
+        ])
+        .output()
+        .unwrap();
+    let html = String::from_utf8(output.stdout).unwrap();
+    let base = html.find("slcr base styles").unwrap();
+    let brand = html.find("--slcr-accent: rebeccapurple;").unwrap();
+    assert!(base < brand, "the theme comes after the base styles");
+    assert!(!html.contains(&theme_marker("default")));
+}
+
+#[test]
+fn render_rejects_an_unknown_theme() {
+    let workspace = canon();
+    assert_cmd_snapshot!(
+        "unknown_theme",
+        workspace.slcr(&["render", "--format", "html", "--theme", "neon"])
+    );
+    assert_cmd_snapshot!(
+        "unreadable_theme",
+        workspace.slcr(&["render", "--format", "html", "--theme", "missing.css"])
+    );
+    assert_eq!(workspace.files(), ["SPEC.slcr.toml"]);
+}
+
+#[test]
+fn render_themes_only_html() {
+    let workspace = canon();
+    assert_cmd_snapshot!(workspace.slcr(&["render", "--theme", "paper"]));
+    assert_eq!(workspace.files(), ["SPEC.slcr.toml"]);
+    workspace
+        .slcr(&["render"])
+        .env("SLCR_THEME", "paper")
+        .output()
+        .unwrap();
+    assert_eq!(workspace.read("SPEC.md"), TODO_API_MD);
+}
+
+#[test]
+fn render_lists_the_built_in_themes() {
+    let workspace = Workspace::new();
+    assert_cmd_snapshot!(workspace.slcr(&["render", "--list-themes"]));
+    assert!(workspace.files().is_empty());
 }

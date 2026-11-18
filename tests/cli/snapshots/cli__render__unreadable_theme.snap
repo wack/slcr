@@ -1,0 +1,21 @@
+---
+source: tests/cli/render.rs
+info:
+  program: slcr
+  args:
+    - render
+    - "--format"
+    - html
+    - "--theme"
+    - missing.css
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+Error:   × could not read the theme missing.css: No such file or directory (os error 2)
+  help: check the path, which is relative to the working directory

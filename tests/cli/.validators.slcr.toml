@@ -553,6 +553,72 @@ tool = "cargo-insta"
 with = { target = "cli", test = "render::expect_no_diff_conflicts_with_force" }
 
 [[validator]]
+requirement = "slcr/REQ-112"
+criterion = "AC-271"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_writes_html_beside_the_well_known_file" }
+
+[[validator]]
+requirement = "slcr/REQ-112"
+criterion = "AC-272"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_guards_its_html_as_it_guards_its_markdown" }
+
+[[validator]]
+requirement = "slcr/REQ-112"
+criterion = "AC-273"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_rejects_an_unknown_format" }
+
+[[validator]]
+requirement = "slcr/REQ-113"
+criterion = "AC-274"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_marks_up_every_kind_of_node" }
+
+[[validator]]
+requirement = "slcr/REQ-114"
+criterion = "AC-275"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_shows_raw_html_in_prose_as_text" }
+
+[[validator]]
+requirement = "slcr/REQ-114"
+criterion = "AC-276"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_converts_github_markdown" }
+
+[[validator]]
+requirement = "slcr/REQ-115"
+criterion = "AC-277"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_takes_the_theme_from_the_environment" }
+
+[[validator]]
+requirement = "slcr/REQ-115"
+criterion = "AC-278"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_embeds_a_css_file" }
+
+[[validator]]
+requirement = "slcr/REQ-115"
+criterion = "AC-279"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_rejects_an_unknown_theme" }
+
+[[validator]]
+requirement = "slcr/REQ-115"
+criterion = "AC-280"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_themes_only_html" }
+
+[[validator]]
+requirement = "slcr/REQ-116"
+criterion = "AC-281"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_lists_the_built_in_themes" }
+
+[[validator]]
 requirement = "slcr/REQ-026"
 criterion = "AC-075"
 tool = "cargo-insta"
@@ -795,6 +861,18 @@ requirement = "slcr/REQ-037"
 criterion = "AC-114"
 tool = "cargo-insta"
 with = { target = "cli", test = "slice::slice_rejects_an_id_of_another_kind" }
+
+[[validator]]
+requirement = "slcr/REQ-117"
+criterion = "AC-282"
+tool = "cargo-insta"
+with = { target = "cli", test = "slice::slice_writes_the_golden_html_slice" }
+
+[[validator]]
+requirement = "slcr/REQ-117"
+criterion = "AC-282"
+tool = "cargo-insta"
+with = { target = "cli", test = "slice::slice_themes_its_html_as_render_does" }
 
 [[validator]]
 requirement = "slcr/REQ-038"

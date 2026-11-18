@@ -8,6 +8,7 @@ use miette::{Diagnostic, Result};
 use thiserror::Error;
 
 use super::findings::FileFindings;
+use super::theme::{self, RenderFormat, THEME_VARIABLE};
 use crate::Terminal;
 use crate::fs::FileSystem;
 use crate::render;
@@ -24,11 +25,26 @@ pub struct RenderArgs {
     #[arg(value_name = "FILE", default_value = DEFAULT_FILE)]
     file: PathBuf,
 
-    /// Where to write the Markdown, or `-` for stdout. Defaults to FILE's
-    /// name without its extension and any `.slcr` or `.spec`, plus `.md`,
-    /// beside it: `SPEC.slcr.toml` renders to `SPEC.md`.
+    /// Where to write the rendering, or `-` for stdout. Defaults to FILE's
+    /// name without its extension and any `.slcr` or `.spec`, plus `.md`
+    /// (or `.html`), beside it: `SPEC.slcr.toml` renders to `SPEC.md`.
     #[arg(short, long, value_name = "PATH")]
     output: Option<PathBuf>,
+
+    /// What to render: canonical Markdown, or one self-contained HTML page
+    /// styled by a theme.
+    #[arg(long, value_enum, default_value_t = RenderFormat::Markdown)]
+    format: RenderFormat,
+
+    /// The theme of an HTML rendering: a built-in theme's name, or the path
+    /// of a CSS file to embed after the base styles. Defaults to
+    /// `$SLCR_THEME`, and then to `default`.
+    #[arg(long, value_name = "THEME")]
+    theme: Option<String>,
+
+    /// List the built-in themes, and render nothing.
+    #[arg(long, exclusive = true)]
+    list_themes: bool,
 
     /// Replace the output even if it wasn't rendered by `slcr`.
     #[arg(long)]
@@ -40,7 +56,7 @@ pub struct RenderArgs {
     expect_no_diff: bool,
 }
 
-/// Where the rendered Markdown goes.
+/// Where the rendering goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Output {
     Stdout,
@@ -49,12 +65,16 @@ enum Output {
 
 impl Output {
     /// The output `--output` names, or else the file beside `input` that
-    /// is named after it.
-    fn new(input: &Path, output: Option<PathBuf>) -> Result<Self, NoOutputPath> {
+    /// is named after it, for a rendering in `format`.
+    fn new(
+        input: &Path,
+        output: Option<PathBuf>,
+        format: RenderFormat,
+    ) -> Result<Self, NoOutputPath> {
         match output {
             Some(output) if output == Path::new(STDOUT) => Ok(Self::Stdout),
             Some(output) => Ok(Self::File(output)),
-            None => default_output(input).map(Self::File),
+            None => default_output(input, format).map(Self::File),
         }
     }
 }
@@ -68,22 +88,25 @@ impl Display for Output {
     }
 }
 
-/// The Markdown file a requirements file renders to by default: its
-/// [base_name] plus `.md`, in the same directory.
-fn default_output(input: &Path) -> Result<PathBuf, NoOutputPath> {
+/// The file a requirements file renders to in `format` by default: its
+/// [base_name] plus `.md` or `.html`, in the same directory.
+fn default_output(input: &Path, format: RenderFormat) -> Result<PathBuf, NoOutputPath> {
     match base_name(input) {
-        Some(base) if !base.is_empty() => Ok(input.with_file_name(format!("{base}.md"))),
+        Some(base) if !base.is_empty() => {
+            Ok(input.with_file_name(format!("{base}.{}", format.extension())))
+        }
         _ => Err(NoOutputPath {
             input: input.to_path_buf(),
+            format,
         }),
     }
 }
 
-/// Render a specification as Markdown.
+/// Render a specification as Markdown, or as an HTML page in a theme.
 ///
 /// The specification must break none of its invariants; its findings,
 /// warnings included, are reported on stderr as `slcr vet` reports them.
-/// The Markdown replaces the output only if `slcr` rendered what is there,
+/// The rendering replaces the output only if `slcr` rendered what is there,
 /// unless forced, and an output that is already up to date is left as it
 /// is. With `--expect-no-diff`, nothing is written.
 pub struct Render {
@@ -100,14 +123,23 @@ impl Render {
         let RenderArgs {
             file: path,
             output,
+            format,
+            theme,
+            list_themes,
             force,
             expect_no_diff,
         } = self.args;
+        if list_themes {
+            return self.terminal.write_stdout(&theme::listing());
+        }
         let file = RequirementsFile::new(path.clone())?;
-        let output = Output::new(&path, output)?;
+        let output = Output::new(&path, output, format)?;
         if expect_no_diff && output == Output::Stdout {
             return Err(NothingToCompare.into());
         }
+
+        let environment = std::env::var(THEME_VARIABLE).ok();
+        let theme = theme::resolve(format, theme.as_deref(), environment.as_deref())?;
 
         tracing::debug!(path = %path.display(), %output, "rendering a requirements file");
         let fs = FileSystem::new()?;
@@ -120,24 +152,27 @@ impl Render {
         let Ok(document) = unvetted.into_vetted() else {
             return Err(RenderFailed { path }.into());
         };
-        let markdown = render::document(&document);
+        let rendering = match &theme {
+            None => render::document(&document),
+            Some(theme) => render::html(&document, theme),
+        };
 
         let output = match output {
-            Output::Stdout => return self.terminal.write_stdout(&markdown),
+            Output::Stdout => return self.terminal.write_stdout(&rendering),
             Output::File(output) => output,
         };
         if is_same_file(&path, &output) {
             return Err(OutputIsInput { path: output }.into());
         }
         let existing = fs.read_bytes(&output)?;
-        let up_to_date = existing.as_deref() == Some(markdown.as_bytes());
+        let up_to_date = existing.as_deref() == Some(rendering.as_bytes());
         let status = if up_to_date {
             Status::UpToDate
         } else if expect_no_diff {
             let difference = match &existing {
                 None => Difference::Missing,
                 Some(existing) => {
-                    Difference::AtLine(first_different_line(markdown.as_bytes(), existing))
+                    Difference::AtLine(first_different_line(rendering.as_bytes(), existing))
                 }
             };
             return Err(UnexpectedDiff {
@@ -152,7 +187,7 @@ impl Render {
             {
                 return Err(NotRendered { path: output }.into());
             }
-            fs.replace_file(&output, &markdown)?;
+            fs.replace_file(&output, &rendering)?;
             Status::Rendered
         };
         let rendered = Rendered {
@@ -226,10 +261,11 @@ pub struct RenderFailed {
 /// The error returned when no `--output` is given and the requirements
 /// file's name doesn't suggest one.
 #[derive(Debug, Error, Diagnostic, PartialEq, Eq)]
-#[error("could not name the Markdown file for {}", .input.display())]
-#[diagnostic(help("pass one with `--output`, e.g. `--output SPEC.md`"))]
+#[error("could not name the {format} file for {}", .input.display())]
+#[diagnostic(help("pass one with `--output`, e.g. `--output SPEC.{}`", .format.extension()))]
 pub struct NoOutputPath {
     input: PathBuf,
+    format: RenderFormat,
 }
 
 /// The error returned when the output is the requirements file itself.
@@ -445,7 +481,7 @@ mod tests {
             ("../up/spec.yaml", "../up/spec.md"),
         ] {
             assert_eq!(
-                Output::new(Path::new(input), None),
+                Output::new(Path::new(input), None, RenderFormat::Markdown),
                 Ok(Output::File(PathBuf::from(output))),
                 "{input}"
             );
@@ -456,16 +492,20 @@ mod tests {
     fn an_explicit_output_wins() {
         let input = Path::new("SPEC.slcr.toml");
         assert_eq!(
-            Output::new(input, Some(PathBuf::from("docs/README.md"))),
+            Output::new(
+                input,
+                Some(PathBuf::from("docs/README.md")),
+                RenderFormat::Html
+            ),
             Ok(Output::File(PathBuf::from("docs/README.md")))
         );
         assert_eq!(
-            Output::new(input, Some(PathBuf::from("-"))),
+            Output::new(input, Some(PathBuf::from("-")), RenderFormat::Markdown),
             Ok(Output::Stdout)
         );
         // Only a bare `-` names stdout.
         assert_eq!(
-            Output::new(input, Some(PathBuf::from("./-"))),
+            Output::new(input, Some(PathBuf::from("./-")), RenderFormat::Markdown),
             Ok(Output::File(PathBuf::from("./-")))
         );
     }
@@ -483,9 +523,10 @@ mod tests {
     fn a_file_named_only_by_its_suffix_names_no_output() {
         for input in [".spec.yaml", "specs/.slcr.json"] {
             assert_eq!(
-                Output::new(Path::new(input), None),
+                Output::new(Path::new(input), None, RenderFormat::Markdown),
                 Err(NoOutputPath {
-                    input: PathBuf::from(input)
+                    input: PathBuf::from(input),
+                    format: RenderFormat::Markdown,
                 })
             );
         }
@@ -873,6 +914,7 @@ mod tests {
             (
                 &NoOutputPath {
                     input: PathBuf::from(".spec.yaml"),
+                    format: RenderFormat::Markdown,
                 },
                 "  × could not name the Markdown file for .spec.yaml\n  \
                  help: pass one with `--output`, e.g. `--output SPEC.md`\n",

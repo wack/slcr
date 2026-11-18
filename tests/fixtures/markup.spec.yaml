@@ -1,0 +1,84 @@
+formatVersion: "1"
+spec:
+  name: markup
+root:
+  kind: section
+  id: SEC-001
+  title: Markup
+  body: Every kind of node.
+  children:
+    - kind: section
+      id: SEC-003
+      title: Behavior
+      usesTerm: [TERM-001]
+      children:
+        - kind: requirement
+          id: REQ-001
+          title: Accepts tokens
+          body: The API MUST accept tokens.
+          rationale: Clients authenticate with tokens.
+          modality: MUST
+          refinement: AND
+          dependsOn: [REQ-010]
+          usesTerm: [TERM-001]
+          acceptanceCriteria:
+            - kind: acceptanceCriterion
+              id: AC-001
+              title: Accepts a valid token
+              body: A request with a valid token succeeds.
+          children:
+            - kind: requirement
+              id: REQ-002
+              title: Accepts refresh tokens
+              body: The API MAY accept refresh tokens.
+              modality: MAY
+              refines: [REQ-001]
+            - kind: requirement
+              id: REQ-003
+              title: Level four
+              body: Level four MUST hold.
+              modality: MUST
+              refinement: AND
+              refines: [REQ-001]
+              children:
+                - kind: requirement
+                  id: REQ-004
+                  title: Level five
+                  body: Level five MUST hold.
+                  modality: MUST
+                  refinement: AND
+                  refines: [REQ-003]
+                  children:
+                    - kind: requirement
+                      id: REQ-005
+                      title: Level six
+                      body: Level six MUST hold.
+                      modality: MUST
+                      refinement: AND
+                      refines: [REQ-004]
+                      children:
+                        - kind: requirement
+                          id: REQ-006
+                          title: Level seven
+                          body: Level seven MUST NOT fail.
+                          modality: MUST NOT
+                          refines: [REQ-005]
+    - kind: section
+      id: SEC-004
+      title: Storage
+      children:
+        - kind: requirement
+          id: REQ-010
+          title: Stores tokens
+          body: The API SHOULD store tokens hashed.
+          modality: SHOULD
+glossary:
+  kind: section
+  id: SEC-002
+  title: Glossary
+  terms:
+    - kind: term
+      id: TERM-001
+      title: Token
+      aliases: [Bearer token]
+      definition: A credential a client presents.

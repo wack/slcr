@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 use slcr::vet::{self, Problem};
 use slcr::{
-    Format, Manifest, QueryError, RequirementId, SlcrRequirementsDocument, SliceError,
+    Format, Manifest, QueryError, RequirementId, SlcrRequirementsDocument, SliceError, Theme,
     UnvettedDocument,
 };
 use tempfile::TempDir;
@@ -25,6 +25,8 @@ const TODO_API_JSON: &str = include_str!("../fixtures/todo-api.spec.json");
 const TODO_API_TOML: &str = include_str!("../fixtures/todo-api.spec.toml");
 const TODO_API_MD: &str = include_str!("../fixtures/todo-api.md");
 const TODO_API_REQ_005_MD: &str = include_str!("../fixtures/todo-api.REQ-005.md");
+const TODO_API_HTML: &str = include_str!("../fixtures/todo-api.html");
+const TODO_API_REQ_005_HTML: &str = include_str!("../fixtures/todo-api.REQ-005.html");
 
 /// A directory holding `files`, each a path and its contents.
 fn directory(files: &[(&str, &str)]) -> TempDir {
@@ -43,6 +45,7 @@ fn slcr(dir: &Path, args: &[&str]) -> String {
         .args(args)
         .current_dir(dir)
         .env_remove("LOG_LEVEL")
+        .env_remove("SLCR_THEME")
         .env("NO_COLOR", "1")
         // The descriptor store, which these tests never fill.
         .env("XDG_DATA_HOME", dir.join(".data"))
@@ -300,6 +303,25 @@ fn requirements_slice_as_slcr_slice_writes_them() {
     let requirement: RequirementId = "REQ-005".parse().unwrap();
     let slice = block_on(slcr::slice(&canon(), requirement)).unwrap();
     assert_eq!(slice, TODO_API_REQ_005_MD);
+}
+
+#[test]
+fn documents_render_and_slice_as_html_as_the_cli_writes_them() {
+    let canon = canon();
+    assert_eq!(slcr::render_html(&canon, &Theme::default()), TODO_API_HTML);
+    let requirement: RequirementId = "REQ-005".parse().unwrap();
+    let slice = block_on(slcr::slice_html(&canon, requirement, &Theme::default())).unwrap();
+    assert_eq!(slice, TODO_API_REQ_005_HTML);
+
+    // In another theme too.
+    let dir = directory(&[("SPEC.slcr.json", TODO_API_JSON)]);
+    let paper = Theme::named("paper").unwrap();
+    let args = ["SPEC.slcr.json", "--format", "html", "--theme", "paper"];
+    let rendered = slcr(dir.path(), &[&["render", "-o", "-"], &args[..]].concat());
+    assert_eq!(rendered, slcr::render_html(&canon, &paper));
+    let sliced = slcr(dir.path(), &[&["slice", "REQ-005"], &args[..]].concat());
+    let slice = block_on(slcr::slice_html(&canon, requirement, &paper)).unwrap();
+    assert_eq!(sliced, slice);
 }
 
 #[test]

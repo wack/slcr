@@ -1,0 +1,49 @@
+/* slcr theme "paper": a serif page in black on white, laid out for
+   reading and printing. */
+:root {
+  color-scheme: light;
+  --slcr-bg: #ffffff;
+  --slcr-surface: #f5f5f3;
+  --slcr-text: #141414;
+  --slcr-muted: #595959;
+  --slcr-border: #cfcfcf;
+  --slcr-link: #141414;
+  --slcr-accent: #141414;
+  --slcr-highlight: #fff1a8;
+  --slcr-code-bg: #f2f2f0;
+  --slcr-and: #141414;
+  --slcr-or: #141414;
+  --slcr-xor: #141414;
+  --slcr-must: #141414;
+  --slcr-should: #595959;
+  --slcr-may: #666666;
+  --slcr-font-body: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --slcr-font-size: 17px;
+  --slcr-line-height: 1.55;
+  --slcr-measure: 40rem;
+  --slcr-radius: 0;
+}
+h1.slcr-heading { font-weight: 600; text-align: center; letter-spacing: 0; }
+h2.slcr-heading { border-bottom: none; }
+.slcr-heading { font-weight: 600; }
+.slcr-requirement > .slcr-entry { border-left-width: 1px; }
+.slcr-requirement > .slcr-entry > .slcr-heading::after {
+  padding: 0;
+  border: none;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  font-size: 0.8rem;
+}
+.slcr-label { font-variant: small-caps; font-weight: 600; letter-spacing: 0.04em; text-transform: lowercase; font-size: 0.9em; }
+.slcr-meta > .slcr-label { font-size: 0.85em; }
+.slcr-prose a, a.slcr-ref { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+a.slcr-ref[data-kind="term"] { border-bottom: none; text-decoration-style: dotted; }
+.slcr-refinement { border-left-style: dotted; }
+.slcr-rationale { background: none; border-left: 1px solid var(--slcr-border); font-style: italic; }
+.slcr-criterion { border-style: dashed; }
+@page { margin: 2cm 2.2cm; }
+@media print {
+  body.slcr { font-size: 11pt; }
+  .slcr-prose a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; color: var(--slcr-muted); }
+}

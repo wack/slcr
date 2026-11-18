@@ -1,0 +1,20 @@
+---
+source: tests/cli/slice.rs
+info:
+  program: slcr
+  args:
+    - slice
+    - REQ-005
+    - "--theme"
+    - paper
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+Error:   × `--theme paper` styles HTML, but the format is Markdown
+  help: add `--format html`

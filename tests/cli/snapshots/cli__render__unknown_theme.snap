@@ -1,0 +1,21 @@
+---
+source: tests/cli/render.rs
+info:
+  program: slcr
+  args:
+    - render
+    - "--format"
+    - html
+    - "--theme"
+    - neon
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+Error:   × there is no built-in theme `neon`
+  help: choose `default` or `paper`, or pass the path of a CSS file

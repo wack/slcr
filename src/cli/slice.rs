@@ -6,6 +6,7 @@ use thiserror::Error;
 
 use super::block_on;
 use super::findings::FileFindings;
+use super::theme::{self, RenderFormat, THEME_VARIABLE};
 use crate::Terminal;
 use crate::fs::FileSystem;
 use crate::query::SpecGraph;
@@ -24,10 +25,23 @@ pub struct SliceArgs {
     /// The requirements file to slice: `.yaml`, `.yml`, `.json`, or `.toml`.
     #[arg(value_name = "FILE", default_value = DEFAULT_FILE)]
     file: PathBuf,
+
+    /// What to write the slice as: Markdown, or one self-contained HTML
+    /// page styled by a theme.
+    #[arg(long, value_enum, default_value_t = RenderFormat::Markdown)]
+    format: RenderFormat,
+
+    /// The theme of an HTML slice: a built-in theme's name, or the path of
+    /// a CSS file to embed after the base styles. Defaults to
+    /// `$SLCR_THEME`, and then to `default`. `slcr render --list-themes`
+    /// lists the built-in themes.
+    #[arg(long, value_name = "THEME")]
+    theme: Option<String>,
 }
 
 /// Write the slice for one requirement: the smallest subgraph an agent
-/// needs to implement or verify it, rendered as Markdown.
+/// needs to implement or verify it, rendered as Markdown or as an HTML
+/// page in a theme.
 ///
 /// The specification must break none of its invariants; its findings,
 /// warnings included, are reported on stderr as `slcr vet` reports them.
@@ -46,8 +60,12 @@ impl Slice {
         let SliceArgs {
             requirement,
             file: path,
+            format,
+            theme,
         } = self.args;
         let file = RequirementsFile::new(path.clone())?;
+        let environment = std::env::var(THEME_VARIABLE).ok();
+        let theme = theme::resolve(format, theme.as_deref(), environment.as_deref())?;
 
         tracing::debug!(path = %path.display(), %requirement, "slicing a requirements file");
         let fs = FileSystem::new()?;
@@ -72,8 +90,11 @@ impl Slice {
             let graph = SpecGraph::new(&document).await.into_diagnostic()?;
             members(&graph, requirement).await.into_diagnostic()
         })??;
-        self.terminal
-            .write_stdout(&render::slice(&document, &members))
+        let slice = match &theme {
+            None => render::slice(&document, &members),
+            Some(theme) => render::slice_html(&document, &members, theme),
+        };
+        self.terminal.write_stdout(&slice)
     }
 }
 

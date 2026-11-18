@@ -16,7 +16,7 @@ Usage: slcr [OPTIONS] [COMMAND]
 
 Commands:
   init     Create a specification with its root and Glossary sections
-  render   Render a specification as Markdown, to `SPEC.md` by default
+  render   Render a specification as Markdown, to `SPEC.md` by default, or as HTML
   query    Query a specification with GQL
   slice    Write the slice for one requirement: the context an agent needs to implement it
   check    Run every validator and report whether the requirements are satisfied

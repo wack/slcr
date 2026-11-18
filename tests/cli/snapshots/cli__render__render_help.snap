@@ -12,7 +12,7 @@ info:
 success: true
 exit_code: 0
 ----- stdout -----
-Render a specification as Markdown, to `SPEC.md` by default
+Render a specification as Markdown, to `SPEC.md` by default, or as HTML
 
 Usage: slcr render [OPTIONS] [FILE]
 
@@ -24,7 +24,22 @@ Arguments:
 
 Options:
   -o, --output <PATH>
-          Where to write the Markdown, or `-` for stdout. Defaults to FILE's name without its extension and any `.slcr` or `.spec`, plus `.md`, beside it: `SPEC.slcr.toml` renders to `SPEC.md`
+          Where to write the rendering, or `-` for stdout. Defaults to FILE's name without its extension and any `.slcr` or `.spec`, plus `.md` (or `.html`), beside it: `SPEC.slcr.toml` renders to `SPEC.md`
+
+      --format <FORMAT>
+          What to render: canonical Markdown, or one self-contained HTML page styled by a theme
+
+          Possible values:
+          - markdown: Canonical Markdown, which reads wherever code is read
+          - html:     One self-contained HTML page, styled by a theme
+          
+          [default: markdown]
+
+      --theme <THEME>
+          The theme of an HTML rendering: a built-in theme's name, or the path of a CSS file to embed after the base styles. Defaults to `$SLCR_THEME`, and then to `default`
+
+      --list-themes
+          List the built-in themes, and render nothing
 
       --force
           Replace the output even if it wasn't rendered by `slcr`
