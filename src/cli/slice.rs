@@ -6,7 +6,7 @@ use thiserror::Error;
 
 use super::block_on;
 use super::findings::FileFindings;
-use super::theme::{self, RenderFormat, THEME_VARIABLE};
+use super::theme::{self, RenderFormat};
 use crate::Terminal;
 use crate::fs::FileSystem;
 use crate::query::SpecGraph;
@@ -33,8 +33,8 @@ pub struct SliceArgs {
 
     /// The theme of an HTML slice: a built-in theme's name, or the path of
     /// a CSS file to embed after the base styles. Defaults to
-    /// `$SLCR_THEME`, and then to `default`. `slcr render --list-themes`
-    /// lists the built-in themes.
+    /// `$SLCR_THEME`, then to the `[render]` theme in `SLCR.toml`, and then
+    /// to `default`. `slcr render --list-themes` lists the built-in themes.
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 }
@@ -64,8 +64,7 @@ impl Slice {
             theme,
         } = self.args;
         let file = RequirementsFile::new(path.clone())?;
-        let environment = std::env::var(THEME_VARIABLE).ok();
-        let theme = theme::resolve(format, theme.as_deref(), environment.as_deref())?;
+        let theme = theme::choose(format, theme.as_deref())?;
 
         tracing::debug!(path = %path.display(), %requirement, "slicing a requirements file");
         let fs = FileSystem::new()?;

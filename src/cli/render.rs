@@ -8,7 +8,7 @@ use miette::{Diagnostic, Result};
 use thiserror::Error;
 
 use super::findings::FileFindings;
-use super::theme::{self, RenderFormat, THEME_VARIABLE};
+use super::theme::{self, RenderFormat};
 use crate::Terminal;
 use crate::fs::FileSystem;
 use crate::render;
@@ -38,7 +38,8 @@ pub struct RenderArgs {
 
     /// The theme of an HTML rendering: a built-in theme's name, or the path
     /// of a CSS file to embed after the base styles. Defaults to
-    /// `$SLCR_THEME`, and then to `default`.
+    /// `$SLCR_THEME`, then to the `[render]` theme in `SLCR.toml`, and then
+    /// to `default`.
     #[arg(long, value_name = "THEME")]
     theme: Option<String>,
 
@@ -138,8 +139,7 @@ impl Render {
             return Err(NothingToCompare.into());
         }
 
-        let environment = std::env::var(THEME_VARIABLE).ok();
-        let theme = theme::resolve(format, theme.as_deref(), environment.as_deref())?;
+        let theme = theme::choose(format, theme.as_deref())?;
 
         tracing::debug!(path = %path.display(), %output, "rendering a requirements file");
         let fs = FileSystem::new()?;

@@ -334,6 +334,47 @@ fn render_takes_the_theme_from_the_environment() {
 }
 
 #[test]
+fn render_takes_the_theme_from_the_manifest() {
+    let workspace = canon();
+    workspace.file(
+        "SLCR.toml",
+        "formatVersion = \"1\"\nspecs = [\"SPEC.slcr.toml\"]\n\n[render]\ntheme = \"paper\"\n",
+    );
+    let output = workspace
+        .slcr(&["render", "--format", "html", "-o", "-"])
+        .output()
+        .unwrap();
+    let html = String::from_utf8(output.stdout.clone()).unwrap();
+    assert!(html.contains(&theme_marker("paper")), "{output:?}");
+
+    let output = workspace
+        .slcr(&["render", "--format", "html", "-o", "-"])
+        .env("SLCR_THEME", "default")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), TODO_API_HTML);
+
+    // A path is relative to the project root, wherever `slcr` runs.
+    let workspace = Workspace::new();
+    workspace
+        .file(
+            "SLCR.toml",
+            "formatVersion = \"1\"\nspecs = [\"specs/*.toml\"]\n\n[render]\ntheme = \"docs/brand.css\"\n",
+        )
+        .file("docs/brand.css", "body.slcr { --slcr-accent: teal; }\n")
+        .file("specs/todo-api.toml", TODO_API_TOML);
+    let output = workspace
+        .slcr_in(
+            "specs",
+            &["render", "todo-api.toml", "--format", "html", "-o", "-"],
+        )
+        .output()
+        .unwrap();
+    let html = String::from_utf8(output.stdout.clone()).unwrap();
+    assert!(html.contains("--slcr-accent: teal;"), "{output:?}");
+}
+
+#[test]
 fn render_embeds_a_css_file() {
     let workspace = canon();
     workspace.file("brand.css", "body.slcr { --slcr-accent: rebeccapurple; }\n");

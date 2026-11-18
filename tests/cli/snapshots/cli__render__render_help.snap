@@ -36,7 +36,7 @@ Options:
           [default: markdown]
 
       --theme <THEME>
-          The theme of an HTML rendering: a built-in theme's name, or the path of a CSS file to embed after the base styles. Defaults to `$SLCR_THEME`, and then to `default`
+          The theme of an HTML rendering: a built-in theme's name, or the path of a CSS file to embed after the base styles. Defaults to `$SLCR_THEME`, then to the `[render]` theme in `SLCR.toml`, and then to `default`
 
       --list-themes
           List the built-in themes, and render nothing

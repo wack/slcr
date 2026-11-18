@@ -181,8 +181,8 @@ pub use terminal::Terminal;
 pub use tools::add::Added as ToolAdded;
 pub use tools::install::Installed;
 pub use tools::manifest::{
-    DirectoryProblem, Given, MANIFEST, Manifest, Project, ProjectError, ProjectGlob, ToolEntry,
-    UnusableDirectory,
+    DirectoryProblem, Given, MANIFEST, Manifest, Project, ProjectError, ProjectGlob,
+    RenderSettings, ThemeSetting, ToolEntry, UnusableDirectory,
 };
 pub use tools::pin::Pin;
 pub use tools::remove::Removed as ToolRemoved;

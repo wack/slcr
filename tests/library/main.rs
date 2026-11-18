@@ -470,6 +470,42 @@ fn manifests_serialize_in_their_canonical_form() {
 }
 
 #[test]
+fn manifests_keep_their_render_settings() {
+    let source = "[render]\ntheme = \"paper\"\n\n\
+                  [tools.ast-grep]\nversion = \"0.3.1\"\n\
+                  source = { path = \"tools/ast-grep.toml\" }\n\
+                  pin = \"blake3:41ab9c7e5d3f1a0b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b\"\n\n\
+                  # The keys before any table.\n";
+    let source = format!("formatVersion = \"1\"\nspecs = [\"SPEC.slcr.toml\"]\n{source}");
+    let manifest = Manifest::parse(&source).unwrap();
+    let theme = manifest.render().as_ref().unwrap().theme().as_str();
+    assert_eq!(theme, "paper");
+    let toml = manifest.to_toml();
+    assert_eq!(
+        toml,
+        r#"formatVersion = "1"
+specs = ["SPEC.slcr.toml"]
+
+[render]
+theme = "paper"
+
+[tools.ast-grep]
+version = "0.3.1"
+source = { path = "tools/ast-grep.toml" }
+pin = "blake3:41ab9c7e5d3f1a0b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b"
+"#
+    );
+    assert_eq!(Manifest::parse(&toml).unwrap(), manifest);
+    let json = serde_json::to_string(&manifest).unwrap();
+    let render = json.find("\"render\"").unwrap();
+    assert!(json.find("\"specs\"").unwrap() < render);
+    assert!(render < json.find("\"tools\"").unwrap());
+
+    let leaving = "formatVersion = \"1\"\nspecs = [\"SPEC.slcr.toml\"]\n\n[render]\ntheme = \"../brand.css\"\n";
+    assert!(Manifest::parse(leaving).is_err());
+}
+
+#[test]
 fn invalid_manifests_are_rejected_with_where_the_problem_is() {
     for (name, source) in [
         (

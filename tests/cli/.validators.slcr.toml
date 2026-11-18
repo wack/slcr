@@ -596,6 +596,12 @@ with = { target = "cli", test = "render::render_takes_the_theme_from_the_environ
 
 [[validator]]
 requirement = "slcr/REQ-115"
+criterion = "AC-284"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_takes_the_theme_from_the_manifest" }
+
+[[validator]]
+requirement = "slcr/REQ-115"
 criterion = "AC-278"
 tool = "cargo-insta"
 with = { target = "cli", test = "render::render_embeds_a_css_file" }
