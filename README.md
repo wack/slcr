@@ -185,6 +185,14 @@ $ slcr render SPEC.slcr.yaml
 SPEC.md: rendered todo-api
 ```
 
+Or as a page to read in a browser, in the `default` or `paper` theme or your
+own CSS:
+
+```console
+$ slcr render SPEC.slcr.yaml --format html --theme paper
+SPEC.html: rendered todo-api
+```
+
 ## Commands
 
 | Command | What it does |
@@ -193,7 +201,7 @@ SPEC.md: rendered todo-api
 | `slcr vet` | Check that specs, validator files, and the manifest are well formed, without running anything |
 | `slcr slice <REQ>` | Print the context an agent needs to implement one requirement |
 | `slcr check` | Run every validator and report which requirements are satisfied |
-| `slcr render` | Render a specification as Markdown, to `SPEC.md` by default |
+| `slcr render` | Render a specification as Markdown, to `SPEC.md` by default, or as a themed HTML page |
 | `slcr query <GQL>` | Run a read-only GQL query over a specification |
 | `slcr tools` | Add, update, install, list, and remove the tools validators run |
 

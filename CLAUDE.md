@@ -324,7 +324,13 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   generated-file comment, unless `--force`; an up-to-date output is left
   alone. `--expect-no-diff` writes nothing and fails with `UnexpectedDiff`
   unless the output is already up to date. (The flag avoids the word "check",
-  which means running validators.)
+  which means running validators.) `--format html` renders with
+  `render::html` instead, to `.html` by default; everything else works the
+  same. `cli::theme::choose` picks its theme: `--theme NAME|PATH`, else
+  `$SLCR_THEME`, else the manifest's `[render] theme` (read only then, with a
+  path relative to the project root), else `default`. `--theme` with
+  Markdown is an error, and `SLCR_THEME` never affects Markdown.
+  `--list-themes` lists the built-in themes and reads nothing.
 - `query QUERY [FILE]` runs a read-only GQL query (the SLCR query profile of
   `slcr-gql`) against a specification (default `SPEC.slcr.toml`) and writes the
   rows to stdout as an aligned table, or with `--format tsv` / `json`. The
@@ -339,7 +345,8 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   includes with GQL, and `render::slice` renders it. Findings go to stderr as
   `vet` reports them; a file that breaks an invariant fails with
   `SliceFailed`, and an ID the file lacks with `UnknownRequirement`. A
-  malformed ID is a clap usage error.
+  malformed ID is a clap usage error. `--format html` and `--theme` work as
+  they do for `render`, through `render::slice_html`.
 - Every `tools` subcommand takes `--slcr-dir DIR` (flattened into each
   subcommand's args, never on `slcr tools` itself) and works on the
   manifest there instead of walking up from the working directory; none
@@ -440,6 +447,27 @@ the canonical Markdown of section 8 of the design document; the same graph
 always renders to the same bytes. The canon fixture's rendering is the golden
 file `tests/fixtures/todo-api.md`; when output changes on purpose, update it
 with `slcr render tests/fixtures/todo-api.spec.yaml --force`.
+
+`render::html` renders the same document as one self-contained HTML page in
+a `Theme`. `Renderer` (`mod.rs`) walks the graph and decides what appears and
+in what order; a `Writer` spells it: `markdown.rs`'s `MarkdownWriter` as the
+canonical Markdown, `html.rs`'s `HtmlWriter` as the markup REQ-113 specifies.
+That markup is the contract every theme is written against, so changing a
+class or attribute is a breaking change: change the spec first. The golden
+HTML is `tests/fixtures/todo-api.html` (default theme); update it with
+`slcr render --format html tests/fixtures/todo-api.spec.yaml -o tests/fixtures/todo-api.html`,
+and `todo-api.REQ-005.html` with `slcr slice REQ-005 tests/fixtures/todo-api.spec.yaml --format html`.
+
+- `html.rs` — prose goes through `pulldown-cmark` with GitHub's tables,
+  strikethrough, and task lists, but raw HTML becomes text (a block of it a
+  code block) and a link or image whose scheme isn't `http`, `https`, or
+  `mailto` becomes its text alone (REQ-114). Keep both: rendered pages run in
+  browsers, and specs can come from anyone.
+- `theme.rs` and `themes/` — `base.css` styles every part of the markup
+  through `--slcr-*` custom properties; a built-in theme (`default.css`,
+  `paper.css`) mostly sets them. Each theme's CSS begins with the comment
+  `slcr theme "NAME"`, which tests look for. Keep text colors at WCAG AA
+  (4.5:1) against their backgrounds in every theme and mode.
 
 - `blocks.rs` — `Blocks` joins blocks with exactly one blank line, LF endings,
   and one trailing newline. Prose (`body`, `rationale`, `definition`) is
