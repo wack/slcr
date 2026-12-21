@@ -1865,3 +1865,27 @@ requirement = "slcr/REQ-129"
 criterion = "AC-331"
 tool = "cargo-insta"
 with = { target = "cli", test = "global::log_lines_escape_control_characters" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "init::init_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "check::check_keeps_a_file_name_on_its_status_line" }

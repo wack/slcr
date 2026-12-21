@@ -35,3 +35,45 @@ requirement = "slcr/REQ-129"
 criterion = "AC-331"
 tool = "cargo-nextest-lib"
 with = { test = "terminal::logging::tests::log_lines_escape_what_they_log" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::a_diagnostic_never_breaks_a_line_it_was_given" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-332"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::documents_are_escaped_only_on_a_terminal" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-332"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::escape::tests::json_on_a_terminal_is_json_with_the_same_value" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::text_for_a_person_is_always_escaped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::escape::tests::a_value_on_one_line_never_breaks_it" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-334"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::escape::tests::invisible_characters_that_break_or_hide_text_are_escaped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-334"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::escape::tests::every_bidirectional_formatting_character_is_escaped" }

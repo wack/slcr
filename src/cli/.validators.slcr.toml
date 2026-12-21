@@ -16,3 +16,15 @@ requirement = "slcr/REQ-129"
 criterion = "AC-326"
 tool = "cargo-nextest-lib"
 with = { test = "cli::escaped::documents_not_on_a_terminal_are_exact" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-332"
+tool = "cargo-nextest-lib"
+with = { test = "cli::escaped::json_on_a_terminal_is_the_same_json" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-332"
+tool = "cargo-nextest-lib"
+with = { test = "cli::escaped::documents_not_on_a_terminal_are_exact" }
