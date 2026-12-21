@@ -11,8 +11,9 @@ repository = "https://github.com/wack/slcr"
 keywords = ["requirements", "specification", "validation", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 # What crates.io gets: the library and the binary, without the test suites
-# and their snapshots, or the repository's own specification and CI.
-include = ["/src", "/README.md", "/LICENSE"]
+# and their snapshots, or the repository's own specification and CI. A
+# validator file beside unit tests in `src` belongs to the specification.
+include = ["/src", "!/src/**/.validators.slcr.*", "/README.md", "/LICENSE"]
 
 # `slcr-gql`, the query engine, lives in `crates/gql`.
 [workspace]
@@ -97,6 +98,8 @@ figment = { version = "0.10", default-features = false, features = [
 ] }
 insta = { version = "1", features = ["filters", "redactions"] }
 insta-cmd = "0.7"
+# Property tests of the diff over generated specifications (`src/diff`).
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 rcgen = "0.14.10"
 tokio = { version = "1", features = ["net", "io-util"] }
 tokio-rustls = "0.26"

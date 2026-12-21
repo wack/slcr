@@ -11,6 +11,11 @@
 //!   document that breaks its invariants, to report them.
 //! - [vet] vets specifications and projects held in memory, and reports
 //!   what it found as `slcr vet --format json` does.
+//! - [diff()] computes what changed between two vetted revisions of a
+//!   specification as a [Diff]: typed edits ([diff::Edit]) in a fixed
+//!   order, and warnings of suspected ID reuse. [Diff::added] and
+//!   [Diff::removed] diff a specification absent on one side. Only these
+//!   make a [Diff], which serializes as JSON.
 //! - [render], [slice()], and [query()] produce what `slcr render`, `slcr
 //!   slice`, and `slcr query --format json` write; [render_html] and
 //!   [slice_html] what `render` and `slice` write with `--format html`, in
@@ -137,6 +142,7 @@
 //!   every finding and problem it holds, and [check::Report], the document
 //!   `slcr check --format json` writes, whose `vet` is that document and
 //!   whose `error`s are [vet::ErrorJson];
+//! - [Diff], with every edit and warning it holds;
 //! - [Initialized], [ToolAdded], [ToolUpdated], [ToolRemoved], and
 //!   [Installed], which serialize as objects with camelCase keys, and
 //!   [vet::ErrorJson], which any error a call returns writes as, through
@@ -167,6 +173,7 @@ pub use cli::init::Initialized;
 /// The binary's command line, which only `slcr` itself needs.
 #[doc(hidden)]
 pub use config::Cli;
+pub use diff::Diff;
 pub use fs::format::{Format, ParseError};
 pub use query::{Cell, InvalidQuery, Rows};
 pub use render::Theme;
@@ -192,6 +199,7 @@ pub use tools::update::Updated as ToolUpdated;
 pub use tools::{DescriptorVersion, ToolKey};
 
 pub mod check;
+pub mod diff;
 pub mod vet;
 
 /// Contains the dispatch logic for running individual CLI subcommands.
@@ -224,6 +232,16 @@ mod terminal;
 mod tools;
 /// Validator files, which bind requirements to the tools that check them.
 mod validators;
+
+/// What changed from `base` to `proposed`, two vetted revisions of one
+/// specification, as a [Diff] of typed edits. It is pure, and it cannot
+/// fail: the same two documents always give the same diff. Nodes are
+/// matched by ID; the caller pairs the two documents, so a changed
+/// `spec.name` is a field edit. [Diff::added] and [Diff::removed] diff a
+/// specification absent on one side.
+pub fn diff(base: &SlcrRequirementsDocument, proposed: &SlcrRequirementsDocument) -> Diff {
+    Diff::between(base, proposed)
+}
 
 /// `document` as Markdown, byte for byte as `slcr render` writes it.
 pub fn render(document: &SlcrRequirementsDocument) -> String {

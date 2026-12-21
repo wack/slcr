@@ -15,6 +15,7 @@ use slcr::{
 };
 use tempfile::TempDir;
 
+mod diff;
 mod https;
 mod projects;
 #[cfg(feature = "schemars")]

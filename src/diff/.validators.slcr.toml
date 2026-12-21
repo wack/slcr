@@ -1,0 +1,95 @@
+# Each validator proves one acceptance criterion of the library's diff
+# (REQ-119 in SPEC.slcr.toml) by running one unit test of `src/diff`: the
+# properties replay and invert diffs through code that isn't public, so
+# only the crate's own tests can check them.
+formatVersion = "1"
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-289"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::replaying_a_diff_on_its_base_gives_the_proposed_document" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-289"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::replaying_an_absent_side_adds_or_removes_the_whole_specification" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-289"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::generated_pairs_hold_every_kind_of_edit" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-290"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_graph_read_from_any_format_diffs_to_nothing" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-291"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::the_same_documents_give_the_same_diff" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-292"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::no_edit_changes_nothing" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-292"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_document_diffs_to_nothing_against_itself" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-293"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::diffing_the_other_way_gives_the_inverse_edits" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-293"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::an_absent_side_inverts_the_other" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-294"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::an_added_node_carries_its_own_fields_only" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-295"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_node_rewritten_whole_is_a_suspected_reuse" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-295"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_node_whose_only_content_is_its_title_is_renamed_without_a_warning" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-295"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_content_field_left_alike_is_no_reuse" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-296"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_child_inserted_before_its_siblings_reorders_nothing" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-296"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::swapped_siblings_are_one_reorder_of_their_parent" }

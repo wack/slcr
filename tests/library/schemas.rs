@@ -13,6 +13,7 @@ use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, SchemaGenerator};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
+use slcr::Diff;
 use slcr::check::Report as CheckReport;
 use slcr::spec::id::DependencyId;
 use slcr::spec::text::Markdown;
@@ -741,6 +742,7 @@ fn every_type_of_the_documents_has_a_schema() {
         Term,
     };
     use slcr::spec::vet::{Finding, Relation, Violation, Warning};
+    use slcr::{Diff, diff};
 
     // Each is a root that a program can generate a type from, whatever
     // contract it generates for, and has a name of its own.
@@ -780,6 +782,16 @@ fn every_type_of_the_documents_has_a_schema() {
         schema_of::<Term>(),
         schema_of::<Markdown>(),
         schema_of::<DependencyId>(),
+        schema_of::<Diff>(),
+        schema_of::<diff::Edit>(),
+        schema_of::<diff::Specification>(),
+        schema_of::<diff::NodeId>(),
+        schema_of::<diff::Node>(),
+        schema_of::<diff::Place>(),
+        schema_of::<diff::ChildList>(),
+        schema_of::<diff::FieldChange>(),
+        schema_of::<diff::Edge>(),
+        schema_of::<diff::Warning>(),
     ];
     let titles: std::collections::BTreeSet<&str> = schemas
         .iter()
@@ -1366,6 +1378,25 @@ fn dependency_ids_have_the_pattern_their_parser_enforces() {
         .collect();
     let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
     assert_pattern_agrees::<DependencyId>(&samples, &accepted);
+}
+
+#[test]
+fn node_ids_have_the_pattern_of_their_parsers() {
+    // A node's ID, which only the diff writes, is one of the four kinds of
+    // ID, each as its own parser reads it.
+    let validator = validator(&schema_of::<slcr::diff::NodeId>());
+    for prefix in ["SEC", "REQ", "TERM", "AC", "GLOSS", "req"] {
+        for sample in id_samples(prefix) {
+            let reads = sample.parse::<SectionId>().is_ok()
+                || sample.parse::<RequirementId>().is_ok()
+                || sample.parse::<CriterionId>().is_ok()
+                || sample.parse::<TermId>().is_ok();
+            assert_eq!(validator.is_valid(&json!(sample)), reads, "{sample:?}");
+        }
+    }
+    for other in [json!(1), json!(null), json!(true), json!([]), json!({})] {
+        assert!(!validator.is_valid(&other), "{other}");
+    }
 }
 
 #[test]
@@ -2249,4 +2280,219 @@ fn the_string_schemas_are_snapshotted() {
     insta::assert_snapshot!("term_id", pretty(&schema_of::<TermId>()));
     insta::assert_snapshot!("markdown", pretty(&schema_of::<Markdown>()));
     insta::assert_snapshot!("dependency_id", pretty(&schema_of::<DependencyId>()));
+}
+
+// The diff of two specifications
+
+/// The canon example as the JSON the library writes, changed by `change`,
+/// and read back.
+fn changed(change: impl FnOnce(&mut Value)) -> SlcrRequirementsDocument {
+    let mut document = todo_api();
+    change(&mut document);
+    serde_json::from_value(document).unwrap()
+}
+
+/// A base and a proposed revision whose diff holds every kind of edit,
+/// field, and warning that one pair of documents can.
+fn every_change() -> (SlcrRequirementsDocument, SlcrRequirementsDocument) {
+    // REQ-007 with a second criterion, so that its criteria can swap.
+    let second = json!({ "kind": "acceptanceCriterion", "id": "AC-002",
+                         "title": "Table is migrated", "body": "A migration creates it." });
+    let base = changed(|document| {
+        document.pointer_mut(TABLE).unwrap()["acceptanceCriteria"]
+            .as_array_mut()
+            .unwrap()
+            .push(second.clone());
+    });
+    let proposed = changed(|document| {
+        let map = document.as_object_mut().unwrap();
+        map.remove("$schema");
+        document["spec"]["name"] = json!("todo");
+        let views = &mut document["root"]["children"][0];
+        views.as_object_mut().unwrap().remove("body");
+        let controllers = &mut document["root"]["children"][1];
+        controllers["body"] = json!("Request handling.");
+        controllers["usesTerm"] = json!(["TERM-001"]);
+        // Models before Controllers.
+        let sections = document["root"]["children"].as_array_mut().unwrap();
+        sections.swap(1, 2);
+        let endpoint = document.pointer_mut(ENDPOINT).unwrap();
+        endpoint["rationale"] = json!("Clients need it.");
+        // REQ-006 rewritten whole, under the same ID.
+        let validates = &mut document["root"]["children"][2]["children"][0]["children"][0];
+        validates["title"] = json!("Logs every request");
+        validates["body"] = json!("The controller MUST log every request.");
+        validates["dependsOn"] = json!(["SEC-004"]);
+        let controller = &mut document["root"]["children"][2]["children"][0];
+        controller["dependsOn"] = json!(["REQ-001"]);
+        let table = &mut document["root"]["children"][1]["children"][0];
+        table["title"] = json!("Table todo_item exists");
+        let mut criteria = vec![second.clone()];
+        criteria.push(table["acceptanceCriteria"][0].clone());
+        table["acceptanceCriteria"] = json!(criteria);
+        let tokens = &mut document["root"]["children"][3]["children"][0];
+        tokens["refinement"] = json!("XOR");
+        tokens["children"][0]["modality"] = json!("SHOULD");
+        tokens["children"][0]["body"] = json!("The API SHOULD accept OAuth tokens.");
+        tokens["children"][1]
+            .as_object_mut()
+            .unwrap()
+            .remove("refines");
+        // REQ-010 no longer refines REQ-008, so it can be moved out.
+        let keys = tokens["children"][1].take();
+        tokens["children"].as_array_mut().unwrap().remove(1);
+        document["root"]["children"][3]["children"]
+            .as_array_mut()
+            .unwrap()
+            .push(keys);
+        let term = &mut document["glossary"]["terms"][0];
+        term["aliases"] = json!(["Item", "Todo"]);
+        term["definition"] = json!("One thing to do.");
+    });
+    (base, proposed)
+}
+
+/// The diffs the schema describes, as the library writes them as JSON, by
+/// name.
+fn diff_documents() -> Vec<(String, Value)> {
+    let json = |diff: &Diff| serde_json::to_value(diff).unwrap();
+    let canon = super::canon();
+    let proposed = super::diff::proposed();
+    let (base, every) = every_change();
+    let empty = SlcrRequirementsDocument::new(
+        spec_name("empty"),
+        Title::try_from("Empty".to_owned()).unwrap(),
+    );
+    vec![
+        (
+            "the worked example".to_owned(),
+            json(&slcr::diff(&canon, &proposed)),
+        ),
+        (
+            "the worked example undone".to_owned(),
+            json(&slcr::diff(&proposed, &canon)),
+        ),
+        ("every change".to_owned(), json(&slcr::diff(&base, &every))),
+        (
+            "every change undone".to_owned(),
+            json(&slcr::diff(&every, &base)),
+        ),
+        (
+            "the canon example added".to_owned(),
+            json(&Diff::added(&canon)),
+        ),
+        (
+            "the canon example removed".to_owned(),
+            json(&Diff::removed(&canon)),
+        ),
+        (
+            "an empty specification added".to_owned(),
+            json(&Diff::added(&empty)),
+        ),
+        ("no change".to_owned(), json(&slcr::diff(&canon, &canon))),
+    ]
+}
+
+/// Every value `key` has in an object of `document`.
+fn values_of(document: &Value, key: &str, found: &mut std::collections::BTreeSet<String>) {
+    match document {
+        Value::Object(map) => {
+            if let Some(Value::String(value)) = map.get(key) {
+                found.insert(value.clone());
+            }
+            map.values().for_each(|value| values_of(value, key, found));
+        }
+        Value::Array(items) => items.iter().for_each(|item| values_of(item, key, found)),
+        _ => {}
+    }
+}
+
+#[test]
+fn the_diff_schema_accepts_every_diff_the_library_writes() {
+    let validator = validator(&schema_of::<Diff>());
+    let documents = diff_documents();
+    for (name, document) in &documents {
+        assert_valid(&validator, document, name);
+    }
+    // Between them, the diffs hold every kind of edit, field, place, list,
+    // relation, node, and warning, or they would not tell a schema that
+    // left one out from one that has it.
+    let found = |key: &str| {
+        let mut found = std::collections::BTreeSet::new();
+        for (_, document) in &documents {
+            values_of(document, key, &mut found);
+        }
+        found.into_iter().collect::<Vec<String>>()
+    };
+    assert_eq!(
+        found("edit"),
+        [
+            "childrenReordered",
+            "edgeAdded",
+            "edgeRemoved",
+            "fieldChanged",
+            "nodeAdded",
+            "nodeMoved",
+            "nodeRemoved",
+            "specificationAdded",
+            "specificationRemoved",
+        ]
+    );
+    assert_eq!(
+        found("field"),
+        [
+            "$schema",
+            "aliases",
+            "body",
+            "definition",
+            "modality",
+            "rationale",
+            "refinement",
+            "spec.name",
+            "title",
+        ]
+    );
+    assert_eq!(
+        found("in"),
+        [
+            "acceptanceCriteria",
+            "children",
+            "glossary",
+            "root",
+            "terms"
+        ]
+    );
+    assert_eq!(found("relation"), ["dependsOn", "refines", "usesTerm"]);
+    assert_eq!(
+        found("kind"),
+        ["acceptanceCriterion", "requirement", "section", "term"]
+    );
+    assert_eq!(found("code"), ["suspected-id-reuse"]);
+    // A field is set, and unset, as well as changed.
+    let sides = |field: &str, node: &str| -> Vec<bool> {
+        let change = documents[2].1["edits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|edit| &edit["change"])
+            .find(|change| change["field"] == field && change["node"] == node)
+            .unwrap_or_else(|| panic!("no {field} of {node}"));
+        vec![
+            change.get("before").is_some(),
+            change.get("after").is_some(),
+        ]
+    };
+    assert_eq!(sides("body", "SEC-002"), [true, false]);
+    assert_eq!(sides("body", "SEC-003"), [false, true]);
+    assert_eq!(sides("rationale", "REQ-001"), [false, true]);
+}
+
+#[test]
+fn the_diff_schema_rejects_wrong_documents() {
+    assert_rejects_every_corruption(&schema_of::<Diff>(), &diff_documents(), None);
+}
+
+#[test]
+fn the_diff_schema_is_snapshotted() {
+    insta::assert_snapshot!(pretty(&schema_of::<Diff>()));
 }
