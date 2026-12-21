@@ -373,8 +373,9 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   starting `-` and the value after on lines starting `+`; places are paths such as `REQ-001.children[2]`, indexed from
   0 as in the JSON. Specification text is escaped (`escape`, in
   `src/terminal/escape.rs`, which every command shares): every
-  control character but a line break, and every bidirectional formatting
-  character, as `\r`, `\t`, or `\u{1b}`; a value's final line break is
+  character REQ-129 escapes but a line break (controls, bidirectional
+  formatting, and U+200B, U+2028, U+2029, U+2060, U+FEFF), as `\r`, `\t`,
+  or `\u{1b}`; a value's final line break is
   written as `\n`; and a changed value whose lines would still look alike
   is written again with each backslash as `\\`, so the `-` and `+` blocks
   of one field always differ. Backslashes are doubled only then, so the
@@ -437,22 +438,29 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   project root, …", the term `--slcr-dir`'s help introduces.
 - All user-facing output goes through `Terminal` (`src/terminal/`), which owns
   color detection (`--enable-colors`) and logging setup (`--log-level` / `LOG_LEVEL`).
-  It also escapes, at that boundary, every control character but a line
-  break or a tab, and every bidirectional formatting character, in text
-  from files (REQ-129), as `slcr diff` does (`terminal::escape`, the one
-  implementation): `write_stdout`/`write_stdout_line` (text for a person)
-  and every diagnostic always; `write_document`/`write_document_line`
-  (JSON, TSV, Markdown, HTML) only when stdout is a terminal
-  (`IsTerminal`), so pipes, redirects, and golden files get exact bytes.
-  Use `write_document` only for machine-readable or document output.
-  Diagnostics go through `terminal::diagnostic::Escaped`, a copy with
-  message, help, labels, causes, related diagnostics, and source (and its
-  name) escaped and labels remapped into the escaped source, so miette's
-  own colors survive; the error hook renders through it too. Log fields
-  are escaped by the logger's field formatter (`logging::write_field`).
-  A cell or value that must stay on one line uses `escape(text, false)`,
-  which escapes line breaks and tabs too (`query`'s table, `tools list`'s
-  sources, `diff`'s values) before it is measured or laid out.
+  It also escapes, at that boundary, every control character, every
+  bidirectional formatting character, and U+200B, U+2028, U+2029,
+  U+2060, and U+FEFF (never ZWNJ/ZWJ) in text from files (REQ-129), as
+  `slcr diff` does (`terminal::escape`, the one implementation), in one
+  of two ways: on one line (`one_line`, `OneLine`, `escape`), line breaks
+  and tabs included, so a file name can't forge a line; or as a block
+  whose line breaks and tabs are its own (`for_terminal`).
+  `write_stdout_line` writes one line, escaped on one line: write a
+  multi-line status a line at a time (`Initialized::lines`,
+  `Installed::lines`). `write_stdout` writes a block slcr laid out, so
+  every file value in it must already be `OneLine` (`tools show`, `tools
+  list`). Every diagnostic goes through `terminal::diagnostic::Escaped`, a
+  copy with message, help, code, URL, labels, causes, related
+  diagnostics, and the source's name escaped on one line (so never put a
+  line break in a help or message: it shows as `\n`), and the source
+  escaped as a block, labels remapped into it, so miette's own colors
+  survive; the error hook renders through it too. Log fields are escaped
+  on one line by the logger's field formatter (`logging::write_field`).
+  `write_document`/`write_document_line` (TSV, Markdown, HTML) and
+  `write_json`/`write_json_line` (every `--format json`) are exact unless
+  stdout is a terminal (`IsTerminal`), so pipes, redirects, and golden
+  files get exact bytes; on one, a document is escaped as a block, and
+  JSON with JSON's own escapes (`\u202e`), so it is still the same JSON.
 - Errors are `thiserror` + `miette::Diagnostic` types; use `#[diagnostic(help(...))]`
   for remediation hints rather than ad-hoc messages.
 

@@ -211,10 +211,12 @@ Run `slcr <command> --help` for flags. `vet`, `check`, `query`, and `diff`
 can emit JSON for scripts and agents.
 
 A spec, like any file a project holds, can come from anyone, so `slcr` never
-gives a terminal the control or bidirectional formatting characters in its
-text: tables, status lines, diagnostics, and logs write them as escapes such
-as `\u{1b}`. JSON, TSV, Markdown, and HTML written to stdout are exact when
-piped or redirected, and escaped only on a terminal.
+gives a terminal the control, bidirectional formatting, or invisible
+line-breaking characters in its text: tables, status lines, diagnostics, and
+logs write them as escapes such as `\u{1b}`, and a line break in a file's
+name as `\n`, so it stays on its line. JSON, TSV, Markdown, and HTML written
+to stdout are exact when piped or redirected, and escaped only on a
+terminal, where JSON uses JSON's own escapes and so is still the same JSON.
 
 ### Querying a spec
 
@@ -265,7 +267,8 @@ two formats reports `no difference`. Like `git diff`, it succeeds whether or
 not the files differ; it fails only when a file can't be read or breaks an
 invariant. A node whose every content field changed gets a warning on
 stderr, since its ID may have been reused. The report is for reading:
-control characters in the text are written as escapes, such as `\u{1b}`.
+control and other invisible characters in the text are written as escapes,
+such as `\u{1b}`.
 `--format json` writes the typed edits as one document, with every value
 exactly as the files hold it. To review a spec across git revisions:
 
