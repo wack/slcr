@@ -1,0 +1,21 @@
+---
+source: tests/cli/tools.rs
+info:
+  program: slcr
+  args:
+    - tools
+    - install
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+cargo-nextest: failed
+
+----- stderr -----
+  × could not fetch the descriptor tool cargo-nextest pins
+  ╰─▶   × tools/\u{1b}[2J\u{202e}nextest.toml does not exist
+
+Error:   × installing failed for 1 of 1 tool

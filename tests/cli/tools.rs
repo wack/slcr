@@ -1037,3 +1037,82 @@ fn tools_subcommands_work_on_the_manifest_in_the_slcr_directory() {
     );
     assert_eq!(workspace.read("app/SLCR.toml"), MANIFEST);
 }
+
+/// The cargo-nextest descriptor, with a raw escape sequence in a comment:
+/// TOML forbids the escape character there, so it is a parse error,
+/// labeled in a snippet of the descriptor.
+fn with_raw_escape(descriptor: &str) -> String {
+    descriptor.replace("[invoke]\n", "[invoke]\n# cleared\u{1b}[2J\n")
+}
+
+#[test]
+fn tools_add_escapes_control_characters_in_a_descriptor() {
+    let workspace = project();
+    workspace.file(
+        "tools/cargo-nextest.toml",
+        with_raw_escape(NEXTEST_DESCRIPTOR),
+    );
+    assert_cmd_snapshot!(workspace.slcr(&["tools", "add", "tools/cargo-nextest.toml"]));
+}
+
+#[test]
+fn tools_update_escapes_control_characters_in_a_descriptor() {
+    let workspace = declared();
+    workspace.file("tools/cargo-nextest.toml", with_raw_escape(&newer()));
+    assert_cmd_snapshot!(workspace.slcr(&["tools", "update", "cargo-nextest"]));
+}
+
+/// A source path, as the manifest spells it, with an escape sequence and a
+/// right-to-left override in it.
+const CONTROLLED_SOURCE: &str = r#"{ path = "tools/\u001b[2J\u202Enextest.toml" }"#;
+
+#[test]
+fn tools_list_escapes_control_characters_in_a_source() {
+    let workspace = project();
+    workspace
+        .file("SLCR.toml", declaring(CONTROLLED_SOURCE))
+        .install(NEXTEST_DESCRIPTOR);
+    assert_cmd_snapshot!(workspace.slcr(&["tools", "list"]));
+}
+
+#[test]
+fn tools_install_escapes_control_characters_in_a_source() {
+    let workspace = project();
+    workspace.file("SLCR.toml", declaring(CONTROLLED_SOURCE));
+    assert_cmd_snapshot!(workspace.slcr(&["tools", "install"]));
+}
+
+/// The cargo-nextest descriptor, whose `test` property is described with a
+/// right-to-left override and a C1 control character, which JSON leaves as
+/// they are.
+fn described() -> String {
+    let description = "description = \"Fully qualified test name.\"";
+    assert!(NEXTEST_DESCRIPTOR.contains(description));
+    NEXTEST_DESCRIPTOR.replace(
+        description,
+        r#"description = "Fully \u202Equalified\u009B test name.""#,
+    )
+}
+
+#[test]
+fn tools_show_escapes_control_characters_in_a_descriptor() {
+    let workspace = project();
+    workspace.file("tools/cargo-nextest.toml", described());
+    assert!(
+        workspace
+            .slcr(&["tools", "add", "tools/cargo-nextest.toml"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert_cmd_snapshot!(workspace.slcr(&["tools", "show", "cargo-nextest"]));
+    // Piped, the JSON document holds them exactly.
+    let args = ["tools", "show", "cargo-nextest", "--format", "json"];
+    let output = workspace.slcr(&args).output().unwrap();
+    assert!(output.status.success());
+    let document = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        document.contains("Fully \u{202e}qualified\u{9b} test name."),
+        "{document}"
+    );
+}

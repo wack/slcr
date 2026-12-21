@@ -1,0 +1,42 @@
+---
+source: tests/cli/tools.rs
+info:
+  program: slcr
+  args:
+    - tools
+    - show
+    - cargo-nextest
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+cargo-nextest 1.0.0
+name:    cargo-nextest
+source:  tools/cargo-nextest.toml
+pin:     blake3:b3ca9902bddeac504cc8ace320284999f46e3aa8571433b404a91101e140d141
+argv:    ["cargo", "nextest", "run", "--no-fail-fast", "--no-tests=fail", "-E", "test(={with.test})"]
+cwd:     nearest Cargo.toml
+env:     none
+timeout: none
+pass:    0
+
+Each validator's `with` must satisfy this schema:
+{
+  "additionalProperties": false,
+  "properties": {
+    "test": {
+      "description": "Fully \u{202e}qualified\u{9b} test name.",
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "test"
+  ],
+  "type": "object"
+}
+
+----- stderr -----

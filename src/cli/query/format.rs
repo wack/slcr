@@ -4,11 +4,16 @@
 //! In a table or TSV, a string is written as it is and null as nothing.
 //! A line break or tab in a cell would break the layout, so it is escaped as
 //! `\n`, `\r`, or `\t`; TSV also escapes a backslash as `\\`, so that every
-//! cell can be read back exactly.
+//! cell can be read back exactly. A table is for a person to read, so every
+//! other control character and bidirectional formatting character in it is
+//! escaped too, as `slcr diff` escapes them: it is for reading, not for
+//! decoding. TSV is a document, which `Terminal` escapes only on a
+//! terminal.
 
 use console::measure_text_width;
 
 use crate::query::Rows;
+use crate::terminal::escape;
 
 /// The rows as aligned columns under a header and a rule, then the number
 /// of rows, e.g.
@@ -70,25 +75,25 @@ pub(super) fn tsv(rows: &Rows) -> String {
         line.push('\n');
         line
     };
-    let mut tsv = line(rows.columns.iter().map(|c| escape(c, true)).collect());
+    let mut tsv = line(rows.columns.iter().map(|c| tsv_escape(c)).collect());
     for row in &rows.rows {
         tsv.push_str(&line(
-            row.iter().map(|cell| escape(&cell.text(), true)).collect(),
+            row.iter().map(|cell| tsv_escape(&cell.text())).collect(),
         ));
     }
     tsv
 }
 
-/// `text`, with line breaks and tabs escaped, and backslashes too if
-/// `backslash`.
-fn escape(text: &str, backslash: bool) -> String {
+/// `text` as a TSV cell: line breaks, tabs, and backslashes escaped, and
+/// nothing else, so that the cell reads back exactly.
+fn tsv_escape(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
             '\n' => escaped.push_str(r"\n"),
             '\r' => escaped.push_str(r"\r"),
             '\t' => escaped.push_str(r"\t"),
-            '\\' if backslash => escaped.push_str(r"\\"),
+            '\\' => escaped.push_str(r"\\"),
             c => escaped.push(c),
         }
     }
@@ -140,6 +145,20 @@ REQ-1000  Héllo
         let mut none = rows();
         none.rows.clear();
         assert_eq!(table(&none), "id  body  n\n--  ----  -\n(0 rows)\n");
+    }
+
+    #[test]
+    fn a_table_escapes_what_a_terminal_would_act_on() {
+        let rows = Rows {
+            columns: vec!["title".to_owned()],
+            rows: vec![vec![Cell::String("a\u{1b}[2J\u{202e}b".to_owned())]],
+        };
+        assert_eq!(
+            table(&rows),
+            "title\n-------------------\na\\u{1b}[2J\\u{202e}b\n(1 row)\n"
+        );
+        // TSV writes the text as it is: `Terminal` escapes it on a terminal.
+        assert_eq!(tsv(&rows), "title\na\u{1b}[2J\u{202e}b\n");
     }
 
     #[test]

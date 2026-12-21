@@ -249,3 +249,10 @@ fn init_refuses_a_missing_slcr_directory() {
     assert_cmd_snapshot!(workspace.slcr(&["init", "--slcr-dir", "missing"]));
     assert!(workspace.files().is_empty(), "{:?}", workspace.files());
 }
+
+#[test]
+fn init_escapes_control_characters_in_a_path_it_names() {
+    let workspace = Workspace::new();
+    assert_cmd_snapshot!(workspace.slcr(&["init", "todo\u{1b}[2J\u{202e}.slcr.toml"]));
+    assert!(workspace.files().is_empty());
+}

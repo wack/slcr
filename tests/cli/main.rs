@@ -86,6 +86,30 @@ fn with_warning() -> String {
     TODO_API_YAML.replace(body, "The endpoint accepts GET")
 }
 
+/// The canon example in YAML, with an escape sequence that would clear the
+/// screen and a right-to-left override in REQ-003's title, and a carriage
+/// return and a bell in its body: text a terminal would act on.
+fn with_control_characters() -> String {
+    let title = "title: GET reads an item";
+    let body = "body: The endpoint MUST accept GET to read an item.";
+    assert!(TODO_API_YAML.contains(title) && TODO_API_YAML.contains(body));
+    TODO_API_YAML
+        .replace(title, r#"title: "GET reads\e[2J an\u202E item""#)
+        .replace(
+            body,
+            r#"body: "The endpoint MUST accept GET\rto read\a an item.""#,
+        )
+}
+
+/// The canon example in TOML, with a raw escape sequence and a right-to-left
+/// override in REQ-003's title. TOML forbids the escape character in a
+/// string, so it is a parse error, labeled in a snippet of the file.
+fn with_raw_control_characters() -> String {
+    let title = "title = \"GET reads an item\"";
+    assert!(TODO_API_TOML.contains(title));
+    TODO_API_TOML.replace(title, "title = \"GET reads\u{1b}[2J an\u{202e} item\"")
+}
+
 /// The workspace's `XDG_DATA_HOME`, which `slcr` reads on Linux.
 const DATA_HOME: &str = ".data";
 

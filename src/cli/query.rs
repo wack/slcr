@@ -134,12 +134,11 @@ impl Query {
             let rows = graph.query(&query, &params).await;
             rows.map_err(|error| miette::Report::new(InvalidQuery::new(&text, error)))
         })??;
-        let output = match format {
-            OutputFormat::Table => format::table(&rows),
-            OutputFormat::Tsv => format::tsv(&rows),
-            OutputFormat::Json => rows.to_json(),
-        };
-        self.terminal.write_stdout(&output)
+        match format {
+            OutputFormat::Table => self.terminal.write_stdout(&format::table(&rows)),
+            OutputFormat::Tsv => self.terminal.write_document(&format::tsv(&rows)),
+            OutputFormat::Json => self.terminal.write_document(&rows.to_json()),
+        }
     }
 }
 

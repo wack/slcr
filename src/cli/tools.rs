@@ -134,12 +134,15 @@ pub enum OutputFormat {
 }
 
 impl OutputFormat {
-    /// `found` in this format.
-    fn write<T: std::fmt::Display + Serialize>(self, found: &T) -> String {
+    /// Write `found` to stdout in this format: for a person, or as a
+    /// document.
+    fn write<T: std::fmt::Display + Serialize>(self, terminal: &Terminal, found: &T) -> Result<()> {
         match self {
-            Self::Human => found.to_string(),
-            Self::Json => serde_json::to_string_pretty(found)
-                .expect("what the tools commands find serializes"),
+            Self::Human => terminal.write_stdout_line(&found.to_string()),
+            Self::Json => terminal.write_document_line(
+                &serde_json::to_string_pretty(found)
+                    .expect("what the tools commands find serializes"),
+            ),
         }
     }
 }
@@ -193,10 +196,10 @@ impl Tools {
                 return Ok(installed.verdict()?);
             }
             ToolsCommand::List(ListArgs { format, .. }) => {
-                format.write(&list(&fs, &store, &env.project)?)
+                return format.write(&self.terminal, &list(&fs, &store, &env.project)?);
             }
             ToolsCommand::Show(ShowArgs { key, format, .. }) => {
-                format.write(&show(&fs, &store, &env.project, key)?)
+                return format.write(&self.terminal, &show(&fs, &store, &env.project, key)?);
             }
         };
         self.terminal.write_stdout_line(&status)

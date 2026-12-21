@@ -158,7 +158,7 @@ impl Render {
         };
 
         let output = match output {
-            Output::Stdout => return self.terminal.write_stdout(&rendering),
+            Output::Stdout => return self.terminal.write_document(&rendering),
             Output::File(output) => output,
         };
         if is_same_file(&path, &output) {

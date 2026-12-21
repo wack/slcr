@@ -3,7 +3,7 @@
 
 use super::{
     NEXTEST_DESCRIPTOR, TODO_API_JSON, TODO_API_TOML, TODO_API_YAML, Workspace, pin, stored,
-    with_violation, with_warning,
+    with_raw_control_characters, with_violation, with_warning,
 };
 
 /// A workspace holding one file of each kind `vet` tells apart.
@@ -648,4 +648,11 @@ fn vet_takes_the_directories_only_in_project_mode() {
         "slcr_dir_with_a_file",
         workspace.slcr(&["vet", "app/SPEC.slcr.yml", "--slcr-dir", "app"])
     );
+}
+
+#[test]
+fn vet_escapes_control_characters_in_what_its_diagnostics_quote() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.toml", with_raw_control_characters());
+    assert_cmd_snapshot!(workspace.slcr(&["vet", "todo-api.toml"]));
 }

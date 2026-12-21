@@ -515,3 +515,13 @@ fn check_runs_validators_in_the_project_root() {
         ]
     );
 }
+
+#[test]
+fn check_escapes_control_characters_in_a_validator_s_output() {
+    // An escape sequence that clears the screen, one that sets the
+    // terminal's title, a carriage return that would hide the line, and
+    // a right-to-left override, in UTF-8.
+    let script = r"printf 'cleared\033[2J titled\033]0;pwned\007\n hidden\rshown\n'; \
+                   printf 'reordered \342\200\256txt.exe\n' >&2; exit 1";
+    assert_cmd_snapshot!(validated(script, "true", "true").slcr(&["check"]));
+}

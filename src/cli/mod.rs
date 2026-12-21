@@ -12,6 +12,8 @@ pub use vet::{Vet, VetArgs};
 
 mod check;
 mod diff;
+#[cfg(test)]
+mod escaped;
 pub(crate) mod findings;
 pub(crate) mod init;
 mod project;

@@ -29,7 +29,7 @@ Options:
 
           Possible values:
           - human: For reading: each changed node under its ID and title, with its edits, on stdout, and the diff's warnings on stderr. Control characters in the text are written as escapes
-          - json:  The diff as one JSON document on stdout: its edits, with every value exactly as the files hold it, and its warnings
+          - json:  The diff as one JSON document on stdout: its edits, with every value exactly as the files hold it, and its warnings. Written to a terminal, its control characters are written as escapes
           
           [default: human]
 

@@ -6,8 +6,8 @@
 //! these tests pin what the command reports and which files it writes.
 
 use super::{
-    TODO_API_HTML, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, body, with_violation,
-    with_warning,
+    TODO_API_HTML, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, body,
+    with_control_characters, with_violation, with_warning,
 };
 
 /// A specification with every kind of node the HTML marks up.
@@ -429,4 +429,28 @@ fn render_lists_the_built_in_themes() {
     let workspace = Workspace::new();
     assert_cmd_snapshot!(workspace.slcr(&["render", "--list-themes"]));
     assert!(workspace.files().is_empty());
+}
+
+#[test]
+fn render_to_stdout_writes_text_exactly_when_piped() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.yaml", with_control_characters());
+    for format in ["markdown", "html"] {
+        let args = ["render", "todo-api.yaml", "--format", format, "-o"];
+        let output = workspace
+            .slcr(&[&args[..], &["-"]].concat())
+            .output()
+            .unwrap();
+        assert!(output.status.success() && output.stderr.is_empty());
+        let mut rendered = workspace.slcr(&[&args[..], &["out"]].concat());
+        assert!(rendered.status().unwrap().success());
+        // Byte for byte what it writes to a file.
+        assert_eq!(
+            output.stdout,
+            workspace.read("out").into_bytes(),
+            "{format}"
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains(['\u{1b}', '\u{202e}', '\u{7}']), "{format}");
+    }
 }

@@ -212,7 +212,7 @@ impl Observer for Presenter<'_> {
 
     fn reported(&mut self, document: &Document<'_>) -> Result<()> {
         match self.format {
-            OutputFormat::Json => self.terminal.write_stdout_line(&document.to_json()),
+            OutputFormat::Json => self.terminal.write_document_line(&document.to_json()),
             OutputFormat::Human => Ok(()),
         }
     }

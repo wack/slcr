@@ -1,11 +1,38 @@
+//! Everything `slcr` writes for people, and everything it writes to stdout.
+//!
+//! Text from a file can hold control characters and bidirectional
+//! formatting characters, which a terminal acts on, so `Terminal` escapes
+//! them (`escape`) at the boundary, whatever the command:
+//!
+//! - What is written for a person to read, [Terminal::write_stdout] and
+//!   [Terminal::write_stdout_line] on stdout and every diagnostic on
+//!   stderr, is always escaped, wherever it goes.
+//! - A document, such as JSON, TSV, Markdown, or HTML, written with
+//!   [Terminal::write_document], is written exactly as it is when stdout is
+//!   not a terminal, so that pipes, redirects, and golden files get its
+//!   bytes, and escaped when it is, since a person reads it there.
+//! - Log lines, which go to stderr, are escaped too (`logging`).
+//!
+//! Only line breaks and tabs, the layout of what is written, are left as
+//! they are, and `slcr`'s own colors, which are added after escaping.
+
+use std::fmt;
+
 use logging::setup_logger;
-use miette::{Diagnostic, GraphicalReportHandler, GraphicalTheme, IntoDiagnostic, Result};
+use miette::{
+    Diagnostic, GraphicalReportHandler, GraphicalTheme, IntoDiagnostic, ReportHandler, Result,
+};
 
 use crate::Cli;
 
 use dest::TermDestination;
+use diagnostic::Escaped;
+pub(crate) use escape::escape;
+use escape::for_terminal;
 
 mod dest;
+mod diagnostic;
+mod escape;
 mod logging;
 
 pub struct Terminal {
@@ -29,15 +56,18 @@ impl Terminal {
     /// close to `main`.
     ///
     /// Errors always render through miette's graphical handler (message,
-    /// labeled source snippet, help). Only its theme follows the user's
-    /// color preference for stderr: colored when allowed, plain Unicode
-    /// otherwise. (miette's `DebugReportHandler` is not a "plain" mode — it
-    /// prints the raw `Diagnostic { .. }` struct plus a note to enable the
-    /// `fancy` feature, which this crate already enables.)
+    /// labeled source snippet, help), escaped as every diagnostic is. Only
+    /// its theme follows the user's color preference for stderr: colored
+    /// when allowed, plain Unicode otherwise. (miette's
+    /// `DebugReportHandler` is not a "plain" mode — it prints the raw
+    /// `Diagnostic { .. }` struct plus a note to enable the `fancy`
+    /// feature, which this crate already enables.)
     pub fn set_error_hook(&self) -> Result<()> {
         let allow_color = self.stderr.allow_color();
         // Set the hook and coerce the `InstallError` into an `ErrorReport`
-        miette::set_hook(Box::new(move |_| Box::new(report_handler(allow_color))))?;
+        miette::set_hook(Box::new(move |_| {
+            Box::new(EscapingHandler(report_handler(allow_color)))
+        }))?;
 
         Ok(())
     }
@@ -49,23 +79,48 @@ impl Terminal {
     }
 
     /// Write a diagnostic to stderr as [Terminal::write_diagnostic] does,
-    /// with `details`, lines of text written as given, right under it.
+    /// with `details`, lines of text escaped as stdout's are, right under
+    /// it.
     pub fn write_diagnostic_with(&self, diagnostic: &dyn Diagnostic, details: &str) -> Result<()> {
         let rendered = render(diagnostic, report_handler(self.stderr.allow_color()))?;
-        let term = self.stderr.term();
+        let term = &self.stderr;
         term.write_line(rendered.trim_end()).into_diagnostic()?;
-        term.write_str(details).into_diagnostic()?;
+        term.write_str(&for_terminal(details)).into_diagnostic()?;
         term.write_line("").into_diagnostic()
     }
 
-    /// Write `text` to stdout exactly as given, adding no newline.
+    /// Write `text`, which is for a person to read, to stdout, adding no
+    /// newline. Control and bidirectional formatting characters are always
+    /// escaped, but line breaks and tabs.
     pub fn write_stdout(&self, text: &str) -> Result<()> {
-        self.stdout.term().write_str(text).into_diagnostic()
+        self.stdout.write_str(&for_terminal(text)).into_diagnostic()
     }
 
-    /// Write a single line to stdout.
+    /// Write a single line for a person to read to stdout, escaped as
+    /// [Terminal::write_stdout] escapes it.
     pub fn write_stdout_line(&self, line: &str) -> Result<()> {
-        self.stdout.term().write_line(line).into_diagnostic()
+        self.stdout
+            .write_line(&for_terminal(line))
+            .into_diagnostic()
+    }
+
+    /// Write `document`, such as JSON, TSV, Markdown, or HTML, to stdout,
+    /// adding no newline: exactly as it is, unless stdout is a terminal,
+    /// where it is escaped as [Terminal::write_stdout] escapes text.
+    pub fn write_document(&self, document: &str) -> Result<()> {
+        let document = if self.stdout.is_terminal() {
+            for_terminal(document)
+        } else {
+            document.into()
+        };
+        self.stdout.write_str(&document).into_diagnostic()
+    }
+
+    /// Write `document` and a newline to stdout, as
+    /// [Terminal::write_document] writes it.
+    pub fn write_document_line(&self, document: &str) -> Result<()> {
+        self.write_document(document)?;
+        self.stdout.write_str("\n").into_diagnostic()
     }
 
     /// Whether stdout may emit color, honoring the global `--enable-colors` flag.
@@ -74,11 +129,21 @@ impl Terminal {
     }
 
     pub fn print_version(&self, version: &'static str) -> Result<()> {
-        let msg = format!("v{version}");
-        self.stdout
-            .term()
-            .write_line(msg.as_str())
-            .into_diagnostic()
+        self.write_stdout_line(&format!("v{version}"))
+    }
+}
+
+/// miette's handler, rendering each diagnostic [Escaped].
+struct EscapingHandler(GraphicalReportHandler);
+
+impl ReportHandler for EscapingHandler {
+    fn debug(&self, diagnostic: &dyn Diagnostic, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // `{:#?}` asks for the diagnostic's own `Debug`, as miette's own
+        // handler gives it.
+        if f.alternate() {
+            return fmt::Debug::fmt(diagnostic, f);
+        }
+        self.0.render_report(f, &Escaped::new(diagnostic))
     }
 }
 
@@ -94,11 +159,11 @@ fn report_handler(allow_color: bool) -> GraphicalReportHandler {
     GraphicalReportHandler::new_themed(theme)
 }
 
-/// Render `diagnostic` with `handler`.
+/// Render `diagnostic`, [Escaped], with `handler`.
 fn render(diagnostic: &dyn Diagnostic, handler: GraphicalReportHandler) -> Result<String> {
     let mut rendered = String::new();
     handler
-        .render_report(&mut rendered, diagnostic)
+        .render_report(&mut rendered, &Escaped::new(diagnostic))
         .into_diagnostic()?;
     Ok(rendered)
 }
@@ -109,9 +174,46 @@ pub(crate) fn render_plain(diagnostic: &dyn Diagnostic) -> String {
     render(diagnostic, report_handler(false).with_width(80)).unwrap()
 }
 
+/// What a [Terminal] made by [Terminal::captured] wrote.
+#[cfg(test)]
+pub(crate) struct Captured {
+    stdout: std::sync::Arc<std::sync::Mutex<String>>,
+    stderr: std::sync::Arc<std::sync::Mutex<String>>,
+}
+
+#[cfg(test)]
+impl Captured {
+    /// Everything written to stdout so far.
+    pub(crate) fn stdout(&self) -> String {
+        self.stdout.lock().expect("an unpoisoned buffer").clone()
+    }
+
+    /// Everything written to stderr so far.
+    pub(crate) fn stderr(&self) -> String {
+        self.stderr.lock().expect("an unpoisoned buffer").clone()
+    }
+}
+
+#[cfg(test)]
+impl Terminal {
+    /// A terminal that writes to buffers, uncolored, whose stdout is a
+    /// terminal if `stdout_is_terminal` and stderr is one; and what it
+    /// writes. It sets up no logging.
+    pub(crate) fn captured(stdout_is_terminal: bool) -> (Self, Captured) {
+        let (stdout, stdout_buffer) = TermDestination::captured(stdout_is_terminal);
+        let (stderr, stderr_buffer) = TermDestination::captured(true);
+        let captured = Captured {
+            stdout: stdout_buffer,
+            stderr: stderr_buffer,
+        };
+        (Self { stdout, stderr }, captured)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use miette::miette;
+    use miette::{LabeledSpan, NamedSource, miette};
+    use thiserror::Error;
 
     use super::*;
 
@@ -128,5 +230,133 @@ mod tests {
         let report = miette!("it broke");
         let rendered = render(report.as_ref(), report_handler(true)).unwrap();
         assert!(rendered.contains('\u{1b}'), "{rendered:?}");
+    }
+
+    /// A diagnostic whose every part holds `hostile` text: its message,
+    /// help, URL, label, cause, related diagnostic, and the name and text
+    /// of its source.
+    #[derive(Debug, Error, Diagnostic)]
+    #[error("bad {text}")]
+    #[diagnostic(url("https://slcr.dev/{text}"), help("fix {text}"))]
+    struct Hostile {
+        text: String,
+        #[source_code]
+        source: NamedSource<String>,
+        #[label("here {text}")]
+        span: (usize, usize),
+        #[related]
+        related: Vec<Related>,
+        #[source]
+        cause: std::io::Error,
+    }
+
+    #[derive(Debug, Error, Diagnostic)]
+    #[error("related {0}")]
+    struct Related(String, #[label("there")] (usize, usize));
+
+    fn hostile(text: &str) -> Hostile {
+        let source = format!("line one\nkey = \"{text}\" # after\nline three\n");
+        let at = source.find("key").unwrap();
+        Hostile {
+            text: text.to_owned(),
+            source: NamedSource::new(format!("{text}.toml"), source),
+            span: (at, "key = \"\"".len() + text.len()),
+            related: vec![Related(text.to_owned(), (at + 7, text.len()))],
+            cause: std::io::Error::other(format!("cause {text}")),
+        }
+    }
+
+    /// `diagnostic` as [render_plain] renders it, but never with a link,
+    /// which miette writes as an escape of its own where the environment
+    /// says the terminal supports them.
+    fn without_links(diagnostic: &dyn Diagnostic) -> String {
+        let handler = report_handler(false).with_width(80).with_links(false);
+        render(diagnostic, handler).unwrap()
+    }
+
+    #[test]
+    fn diagnostics_never_give_a_terminal_control_characters() {
+        let hostile = hostile("\u{1b}[2J\r\u{7}\u{9b}\u{202e}x");
+        let rendered = without_links(&hostile);
+        assert_eq!(
+            rendered,
+            r#"  × bad \u{1b}[2J\r\u{7}\u{9b}\u{202e}x
+  ╰─▶ cause \u{1b}[2J\r\u{7}\u{9b}\u{202e}x
+   ╭─[\u{1b}[2J\r\u{7}\u{9b}\u{202e}x.toml:2:1]
+ 1 │ line one
+ 2 │ key = "\u{1b}[2J\r\u{7}\u{9b}\u{202e}x" # after
+   · ───────────────────┬───────────────────
+   ·                    ╰── here \u{1b}[2J\r\u{7}\u{9b}\u{202e}x
+ 3 │ line three
+   ╰────
+  help: fix \u{1b}[2J\r\u{7}\u{9b}\u{202e}x
+
+Error: 
+  × related \u{1b}[2J\r\u{7}\u{9b}\u{202e}x
+   ╭─[\u{1b}[2J\r\u{7}\u{9b}\u{202e}x.toml:2:8]
+ 1 │ line one
+ 2 │ key = "\u{1b}[2J\r\u{7}\u{9b}\u{202e}x" # after
+   ·        ───────────────┬───────────────
+   ·                       ╰── there
+ 3 │ line three
+   ╰────
+"#
+        );
+        let url = Escaped::new(&hostile).url().unwrap().to_string();
+        assert_eq!(url, r"https://slcr.dev/\u{1b}[2J\r\u{7}\u{9b}\u{202e}x");
+    }
+
+    #[test]
+    fn escaping_changes_nothing_else() {
+        let clean = hostile("clean");
+        let mut original = String::new();
+        report_handler(false)
+            .with_width(80)
+            .render_report(&mut original, &clean)
+            .unwrap();
+        assert_eq!(render_plain(&clean), original);
+        let colored = |diagnostic: &dyn Diagnostic| {
+            let mut rendered = String::new();
+            report_handler(true)
+                .render_report(&mut rendered, diagnostic)
+                .unwrap();
+            rendered
+        };
+        assert_eq!(colored(&Escaped::new(&clean)), colored(&clean));
+        let crlf = LabeledSpan::at(10..13, "label");
+        let windows = miette!(labels = vec![crlf], "a\tb").with_source_code("one\r\ntwo\r\nthree");
+        let mut original = String::new();
+        report_handler(false)
+            .with_width(80)
+            .render_report(&mut original, windows.as_ref())
+            .unwrap();
+        assert_eq!(render_plain(windows.as_ref()), original);
+    }
+
+    #[test]
+    fn documents_are_escaped_only_on_a_terminal() {
+        let document = "# Title \u{1b}[2J\u{202e}\n\tbody\n";
+        let (piped, captured) = Terminal::captured(false);
+        piped.write_document(document).unwrap();
+        piped.write_document_line("{}").unwrap();
+        assert_eq!(captured.stdout(), format!("{document}{{}}\n"));
+
+        let (terminal, captured) = Terminal::captured(true);
+        terminal.write_document(document).unwrap();
+        assert_eq!(captured.stdout(), "# Title \\u{1b}[2J\\u{202e}\n\tbody\n");
+    }
+
+    #[test]
+    fn text_for_a_person_is_always_escaped() {
+        for is_terminal in [false, true] {
+            let (terminal, captured) = Terminal::captured(is_terminal);
+            terminal.write_stdout("a\u{1b}[31m\tb\n").unwrap();
+            terminal.write_stdout_line("c\r\u{202e}").unwrap();
+            terminal
+                .write_diagnostic_with(miette!("d\u{1b}").as_ref(), "e\u{7}\n")
+                .unwrap();
+            assert_eq!(captured.stdout(), "a\\u{1b}[31m\tb\nc\\r\\u{202e}\n");
+            assert_eq!(captured.stderr(), "  × d\\u{1b}\ne\\u{7}\n\n");
+        }
     }
 }
