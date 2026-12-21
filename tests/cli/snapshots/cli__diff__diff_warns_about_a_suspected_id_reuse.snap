@@ -1,0 +1,26 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.yaml
+    - todo-api.reused.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+REQ-003 Lists are archived
+  title changed
+    - GET reads an item
+    + Lists are archived
+  body changed
+    - The endpoint MUST accept GET to read an item.
+    + A list MUST be archived after a year.
+
+----- stderr -----
+  ⚠ every content field of REQ-003 changed; was its ID reused for another node?
+  help: IDs are never reused: give a new node the next free ID instead

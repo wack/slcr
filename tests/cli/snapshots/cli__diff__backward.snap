@@ -1,0 +1,70 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - shop.revised.yaml
+    - shop.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+specification shop
+  spec.name changed
+    - store
+    + shop
+
+SEC-003 Payments
+  body unset
+    - How customers pay.
+
+REQ-001 Orders are accepted
+  title changed
+    - Orders are taken
+    + Orders are accepted
+  rationale set
+    + Orders are the business.
+  children reordered
+    - REQ-003, REQ-002
+    + REQ-002, REQ-003
+
+REQ-002 Orders are priced
+  body changed
+    - The shop SHOULD price each order.
+    + The shop MUST price each order.
+  modality changed
+    - SHOULD
+    + MUST
+
+REQ-004 Orders are logged
+  added at REQ-001.children[2]
+    + body: The shop SHOULD log each order.
+    + modality: SHOULD
+  refines REQ-001 added
+
+REQ-005 Cards are charged
+  moved from SEC-002.children[1] to SEC-003.children[0]
+  dependsOn REQ-002 added
+  dependsOn REQ-003 removed
+
+REQ-006 Refunds are issued
+  removed from SEC-003.children[0]
+    - body: The shop MUST refund a cancelled order.
+    - rationale:
+    -   Customers expect their money back.
+    -
+    -   Card networks require it.
+    - modality: MUST
+  usesTerm TERM-001 removed
+
+TERM-001 Order
+  aliases changed
+    - Purchase
+    - Basket
+    + Purchase
+
+----- stderr -----

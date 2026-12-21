@@ -1,4 +1,5 @@
 pub use check::{Check, CheckArgs};
+pub use diff::{Diff, DiffArgs};
 pub use init::{Init, InitArgs};
 pub use project::{ProjectArgs, SlcrDirArg};
 pub use query::{Query, QueryArgs};
@@ -10,6 +11,7 @@ pub use version::Version;
 pub use vet::{Vet, VetArgs};
 
 mod check;
+mod diff;
 pub(crate) mod findings;
 pub(crate) mod init;
 mod project;

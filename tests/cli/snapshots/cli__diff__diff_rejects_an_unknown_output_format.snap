@@ -1,0 +1,23 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - "--format"
+    - xml
+    - todo-api.yaml
+    - todo-api.proposed.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 2
+----- stdout -----
+
+----- stderr -----
+error: invalid value 'xml' for '--format <FORMAT>'
+  [possible values: human, json]
+
+For more information, try '--help'.

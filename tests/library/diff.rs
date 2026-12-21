@@ -7,7 +7,7 @@ use std::path::Path;
 use slcr::diff::{ChildList, Diff, Edge, Edit, FieldChange, Node, NodeId, Place, Warning};
 use slcr::{Format, RequirementId, SlcrRequirementsDocument, SpecName, Title};
 
-use super::{TODO_API_JSON, TODO_API_TOML, TODO_API_YAML, canon};
+use super::{TODO_API_JSON, TODO_API_TOML, TODO_API_YAML, canon, directory, slcr};
 
 pub(super) const PROPOSED_YAML: &str = include_str!("../fixtures/todo-api.proposed.spec.yaml");
 const DIFF_JSON: &str = include_str!("../fixtures/todo-api.diff.json");
@@ -238,4 +238,49 @@ fn siblings_in_another_order_are_one_reorder_of_their_parent() {
             after: vec![requirement(10), requirement(9)],
         }]
     );
+}
+
+#[test]
+fn diffs_serialize_as_slcr_diff_writes_them() {
+    let reused = TODO_API_YAML
+        .replace("title: GET reads an item", "title: Lists are archived")
+        .replace(
+            "The endpoint MUST accept GET to read an item.",
+            "A list MUST be archived after a year.",
+        );
+    let dir = directory(&[
+        ("todo-api.toml", TODO_API_TOML),
+        ("todo-api.yaml", TODO_API_YAML),
+        ("todo-api.proposed.yaml", PROPOSED_YAML),
+        ("todo-api.reused.yaml", &reused),
+    ]);
+    let read = |path: &str, source: &str| -> SlcrRequirementsDocument {
+        Format::Yaml
+            .parse(Path::new(path), source.to_owned())
+            .unwrap()
+    };
+    for (old, new, base, proposed) in [
+        ("todo-api.toml", "todo-api.yaml", canon(), canon()),
+        (
+            "todo-api.yaml",
+            "todo-api.proposed.yaml",
+            canon(),
+            proposed(),
+        ),
+        (
+            "todo-api.proposed.yaml",
+            "todo-api.yaml",
+            proposed(),
+            canon(),
+        ),
+        (
+            "todo-api.yaml",
+            "todo-api.reused.yaml",
+            canon(),
+            read("todo-api.reused.yaml", &reused),
+        ),
+    ] {
+        let cli = slcr(dir.path(), &["diff", "--format", "json", old, new]);
+        assert_eq!(json(&slcr::diff(&base, &proposed)), cli, "{old} {new}");
+    }
 }

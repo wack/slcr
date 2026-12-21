@@ -1,0 +1,25 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.broken.yaml
+    - todo-api.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+  × todo-api.broken.yaml: 1 violation
+
+Error: 
+  × REQ-001 is refined by REQ-002 but has no `refinement`
+  help: set `refinement` to AND, OR, or XOR
+
+Error:   × could not diff todo-api.broken.yaml, which breaks its invariants
+  help: fix the violations reported above, then diff them again

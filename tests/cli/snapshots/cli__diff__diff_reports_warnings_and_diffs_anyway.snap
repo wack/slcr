@@ -1,0 +1,25 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.yaml
+    - todo-api.warned.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+REQ-003 GET reads an item
+  body changed
+    - The endpoint MUST accept GET to read an item.
+    + The endpoint accepts GET to read an item.
+
+----- stderr -----
+  ⚠ todo-api.warned.yaml: 1 warning
+
+Warning: 
+  ⚠ the body of REQ-003 does not contain its modality keyword, MUST
