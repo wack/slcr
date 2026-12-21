@@ -1135,8 +1135,160 @@ REQUIREMENT MUST be a requirement ID spelled canonically, such as `REQ-005`; any
 
 `slcr slice REQ-001 SPEC.md` fails, listing the supported extensions.
 
+<a id="REQ-121"></a>
+### 1.7 diff
+
+`slcr` MUST have a `diff` subcommand that reports what changed between two revisions of a specification as typed edits, matched by ID, rather than as lines.
+
+*Rationale:* A line diff of two specification files misleads: moving a requirement looks like removing one and adding another, and converting TOML to YAML changes every line and no meaning. `slcr diff` takes two paths, which is what `git difftool --extcmd` passes a tool, so it reviews any two revisions without knowing anything about git.
+
+All of the following must hold:
+
+- [Reports what changed](#REQ-122)
+- [Reads each file in its own format](#REQ-123)
+- [Diffs only sound specifications](#REQ-124)
+- [Warns about a suspected ID reuse](#REQ-125)
+- [Reports in JSON](#REQ-126)
+- [diff usage](#REQ-127)
+
+*Terms:* [Specification](#TERM-001), [Diff](#TERM-021)
+
+<a id="REQ-122"></a>
+#### 1.7.1 Reports what changed
+
+`slcr diff OLD NEW` MUST write to stdout the diff from the specification in OLD to the one in NEW, and write no file. By default it MUST write it for a person, grouped by node in the diff's order: a line naming each node that edits belong to by its ID and title, or the specification as a whole by its name, then each of those edits beneath it, writing a value as it was on lines that start with `-` and as it is on lines that start with `+`. When the two do not differ, it MUST write `no difference`. It MUST succeed whether or not they differ.
+
+*Rationale:* Like `git diff`, the command reports a difference and doesn't judge it, so a script can run it on any pair without taking a change for a failure. An explicit line for no difference tells a person that the files were compared, which an empty output does not.
+
+*Depends on:* [Diffs two revisions of a specification](#REQ-119)
+
+*Terms:* [Diff](#TERM-021)
+
+*Acceptance criteria:*
+
+<a id="AC-299"></a>**Reports no difference**
+
+`slcr diff old.yaml new.yaml`, both holding the canon example, writes `no difference` and exits with status 0.
+
+<a id="AC-300"></a>**Reports the worked example**
+
+The canon example and its revision `todo-api.proposed.spec.yaml` are reported as the nine edits of the worked example, under the seven nodes they belong to, each named by its ID and title, with exit status 0, nothing on stderr, and no file written.
+
+<a id="AC-301"></a>**Reports each kind of edit**
+
+A revision that renames the specification; sets a section's body; retitles a requirement, unsets its rationale, and reorders its children; changes a requirement's body and modality; removes a requirement; moves one into another section and changes what it depends on; adds one with a rationale of two paragraphs and a term it uses; and changes a term's aliases is reported with each of those edits under the node it belongs to, and the other way round with the inverse of each.
+
+<a id="REQ-123"></a>
+#### 1.7.2 Reads each file in its own format
+
+`slcr diff` MUST read each file in the format its own extension names, so that one graph written in two formats differs in nothing.
+
+*Terms:* [Requirements file](#TERM-002)
+
+*Acceptance criteria:*
+
+<a id="AC-302"></a>**Diffs one graph in two formats to nothing**
+
+The canon example in TOML and in YAML is reported as `no difference`, and the canon example in TOML, JSON, and YAML each diffs to the same report against its revision in YAML, with nothing on stderr.
+
+<a id="REQ-124"></a>
+#### 1.7.3 Diffs only sound specifications
+
+`slcr diff` MUST write each file's findings to stderr as `slcr vet` reports them, diff specifications whose findings are only warnings, and, when either file breaks an invariant, report the findings of both and fail without diffing them.
+
+*Depends on:* [Vets requirements files](#REQ-012)
+
+*Terms:* [Finding](#TERM-005)
+
+*Acceptance criteria:*
+
+<a id="AC-303"></a>**Diffs despite warnings**
+
+A NEW file with a warning is diffed against the canon example, with the warning on stderr.
+
+<a id="AC-304"></a>**Refuses a broken base**
+
+An OLD file with a violation is not diffed: the violation is on stderr, and the command fails naming the file, with help to fix it.
+
+<a id="AC-305"></a>**Refuses a broken revision**
+
+A NEW file with a violation is not diffed: the violation is on stderr, and the command fails naming the file, with help to fix it.
+
+<a id="AC-306"></a>**Reports both broken files**
+
+When OLD and NEW both break invariants, the findings of each are on stderr, and the command fails naming both.
+
+<a id="REQ-125"></a>
+#### 1.7.4 Warns about a suspected ID reuse
+
+`slcr diff` MUST write each of the diff's warnings, such as a node whose every content field changed, which suggests that its ID was reused for another node, to stderr as a warning with help, and still succeed.
+
+*Depends on:* [Diffs two revisions of a specification](#REQ-119)
+
+*Acceptance criteria:*
+
+<a id="AC-307"></a>**Warns about a rewritten requirement**
+
+Rewriting both the title and the body of the canon example's REQ-003 is reported as two field changes, with a warning on stderr that REQ-003's ID may have been reused, and exit status 0.
+
+<a id="REQ-126"></a>
+#### 1.7.5 Reports in JSON
+
+`slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, exactly as the library serializes it, its warnings included, and write nothing to stderr but the files' findings. `--format human` is the default.
+
+*Depends on:* [Diffs two revisions of a specification](#REQ-119), [Describes a diff](#REQ-120)
+
+*Terms:* [Diff](#TERM-021)
+
+*Acceptance criteria:*
+
+<a id="AC-308"></a>**Writes the worked example's document**
+
+`slcr diff --format json` of the canon example and its revision writes exactly the golden file `tests/fixtures/todo-api.diff.json`, with nothing on stderr.
+
+<a id="AC-309"></a>**Writes an empty diff**
+
+`slcr diff --format json` of the canon example in TOML and in YAML writes a document with no edits and no warnings.
+
+<a id="AC-310"></a>**Writes warnings in the document**
+
+`slcr diff --format json` of the canon example and the rewrite of REQ-003 writes the two field changes and a `suspected-id-reuse` warning naming REQ-003, with nothing on stderr.
+
+<a id="REQ-127"></a>
+#### 1.7.6 diff usage
+
+`slcr diff` MUST require exactly two FILEs, OLD and NEW, fail on a FILE that can't be read or names no supported format, reject a `--format` other than `human` or `json`, and describe itself, its arguments, and its options when given `--help`.
+
+*Terms:* [Requirements file](#TERM-002)
+
+*Acceptance criteria:*
+
+<a id="AC-311"></a>**Describes itself**
+
+`slcr diff --help` describes OLD, NEW, and `--format`.
+
+<a id="AC-312"></a>**Requires two files**
+
+`slcr diff todo-api.yaml` is a usage error naming `<NEW>`.
+
+<a id="AC-313"></a>**Takes only two files**
+
+`slcr diff a.yaml b.yaml c.yaml` is a usage error naming `c.yaml`.
+
+<a id="AC-314"></a>**Reports a missing file**
+
+`slcr diff todo-api.yaml missing.yaml` fails, saying that it could not read `missing.yaml`.
+
+<a id="AC-315"></a>**Rejects an unsupported format**
+
+`slcr diff SPEC.md todo-api.yaml` fails, listing the supported extensions.
+
+<a id="AC-316"></a>**Rejects an unknown output format**
+
+`slcr diff --format xml` is a usage error listing `human` and `json`.
+
 <a id="REQ-039"></a>
-### 1.7 tools
+### 1.8 tools
 
 `slcr` MUST have a `tools` subcommand that manages the tools a project's validators run, through its manifest: declaring, updating, installing, removing, listing, and showing them.
 
@@ -1163,7 +1315,7 @@ All of the following must hold:
 `slcr tools --help` describes `add`, `update`, `install`, `remove`, `list`, and `show`.
 
 <a id="REQ-040"></a>
-#### 1.7.1 Works on the project's manifest
+#### 1.8.1 Works on the project's manifest
 
 Every `slcr tools` subcommand MUST find the project as `slcr vet` does, by walking up from the working directory to the nearest `SLCR.toml` unless given `--slcr-dir`, and name the manifest relative to the working directory. Outside a project it MUST fail with help on creating a manifest. A manifest whose name differs from `SLCR.toml` only in case, and one that breaks the manifest schema, MUST be errors that change nothing.
 
@@ -1190,7 +1342,7 @@ Beside `slcr.toml`, `slcr tools add`, `update`, and `remove` fail, saying that t
 When `SLCR.toml` breaks its schema, such as with a `specs` pattern or a `path` source that leaves the project, `slcr tools add`, `update`, and `remove` fail, labeling the problem, and leave it unchanged.
 
 <a id="REQ-095"></a>
-#### 1.7.2 Takes the SLCR directory
+#### 1.8.2 Takes the SLCR directory
 
 Every `slcr tools` subcommand MUST take the project's SLCR directory from `--slcr-dir DIR`, as `slcr vet` does, instead of walking up from the working directory, and work on the manifest there, recording and resolving every path source relative to it wherever the command runs. None of them takes `--project-root`: they never read the project root.
 
@@ -1219,7 +1371,7 @@ Run in `repo`, `slcr tools add ../app/tools/sh.toml --slcr-dir ../app` declares 
 Run outside `app`, `slcr tools update sh`, `slcr tools list`, `slcr tools show sh`, and `slcr tools remove sh`, each given `--slcr-dir app`, work on `app/SLCR.toml` and name it relative to the working directory.
 
 <a id="REQ-041"></a>
-#### 1.7.3 Names tools
+#### 1.8.3 Names tools
 
 A tool's name, the key of its entry in the manifest's `tools`, by which validators refer to it, MUST be lowercase letters and digits in dash-separated words, such as `cargo-insta`. Any other name given to a `slcr tools` subcommand MUST be a usage error.
 
@@ -1232,7 +1384,7 @@ A tool's name, the key of its entry in the manifest's `tools`, by which validato
 `Nextest`, given to `slcr tools add --as`, `update`, `remove`, or `show`, is a usage error saying that it is not a valid tool name.
 
 <a id="REQ-042"></a>
-#### 1.7.4 tools add
+#### 1.8.4 tools add
 
 `slcr tools` MUST have an `add` subcommand that declares a tool in the project manifest from its descriptor's source.
 
@@ -1246,7 +1398,7 @@ All of the following must hold:
 *Terms:* [Tool descriptor](#TERM-008), [Tool](#TERM-014)
 
 <a id="REQ-043"></a>
-##### 1.7.4.1 Declares and installs a descriptor
+##### 1.8.4.1 Declares and installs a descriptor
 
 `slcr tools add SOURCE` MUST fetch the descriptor at SOURCE, check that it is a valid descriptor, install it in the descriptor store, and only then declare it in the manifest under its `name`, or under NAME given `--as NAME`, with its `version`, its source, and its pin, reporting `SLCR.toml: added tool NAME VERSION`. A path is recorded relative to the SLCR directory, wherever the command runs. The manifest MUST be edited in place, keeping the rest of it as it was.
 
@@ -1267,7 +1419,7 @@ All of the following must hold:
 Run in `crates/api`, `slcr tools add ../../tools/cargo-nextest.toml` records `source = { path = "tools/cargo-nextest.toml" }`.
 
 <a id="REQ-044"></a>
-##### 1.7.4.2 Never replaces a declared tool
+##### 1.8.4.2 Never replaces a declared tool
 
 Adding the descriptor already declared under a name MUST change nothing and say so. Adding a different descriptor under a name already taken MUST fail, installing nothing and changing nothing, with help to choose another name with `--as` or to remove the declared tool first.
 
@@ -1286,7 +1438,7 @@ Adding the same descriptor twice reports `SLCR.toml: tool cargo-nextest 1.0.0 is
 Adding a newer cargo-nextest descriptor while cargo-nextest is declared fails, with help naming `--as` and `slcr tools remove`, leaves the manifest unchanged, and doesn't install the newer descriptor.
 
 <a id="REQ-045"></a>
-##### 1.7.4.3 Accepts only a sound descriptor from a trusted source
+##### 1.8.4.3 Accepts only a sound descriptor from a trusted source
 
 SOURCE MUST be either a path inside the project, still inside it after following symlinks, or an `https://` URL; any other URL MUST be a usage error. URLs MUST be fetched over HTTPS only, even across redirects, and a body larger than 1 MiB refused. A source that can't be fetched or doesn't exist, bytes that aren't UTF-8 or TOML, a descriptor that breaks its schema or its invariants, and a descriptor store that can't be created MUST each fail, declaring and installing nothing.
 
@@ -1329,7 +1481,7 @@ A descriptor whose argv uses `{with.name}`, which its validator schema doesn't d
 When a file stands where the data directory would be, `slcr tools add` fails, saying that it could not create the descriptor store, and leaves the manifest unchanged.
 
 <a id="REQ-046"></a>
-##### 1.7.4.4 tools add usage
+##### 1.8.4.4 tools add usage
 
 `slcr tools add` MUST describe itself, SOURCE, and `--as` when given `--help`.
 
@@ -1340,7 +1492,7 @@ When a file stands where the data directory would be, `slcr tools add` fails, sa
 `slcr tools add --help` describes SOURCE, as a path or an HTTPS URL, and `--as`.
 
 <a id="REQ-047"></a>
-#### 1.7.5 tools update
+#### 1.8.5 tools update
 
 `slcr tools` MUST have an `update` subcommand that re-fetches a declared tool's descriptor from its recorded source and re-pins the tool to it.
 
@@ -1356,7 +1508,7 @@ All of the following must hold:
 *Terms:* [Pin](#TERM-010), [Tool](#TERM-014)
 
 <a id="REQ-048"></a>
-##### 1.7.5.1 Re-fetches and re-pins
+##### 1.8.5.1 Re-fetches and re-pins
 
 `slcr tools update NAME` MUST re-fetch the descriptor of the tool declared as NAME from its recorded source, check and install it as `slcr tools add` does, and re-pin the entry, editing only its `version` and `pin` values in place, so that the rest of the manifest, comments and spacing included, stays as it was. It reports `updated tool NAME OLD -> NEW`, or `re-pinned tool NAME VERSION` when only the bytes changed. The descriptor it replaces MUST stay in the store, where other projects may pin it.
 
@@ -1379,7 +1531,7 @@ After a comment is added to the descriptor, `slcr tools update cargo-nextest` re
 Updating a tool in a manifest with comments, aligned `=` signs, and a second tool changes only that tool's `version` and `pin` values.
 
 <a id="REQ-049"></a>
-##### 1.7.5.2 Leaves an up-to-date tool alone
+##### 1.8.5.2 Leaves an up-to-date tool alone
 
 When the source serves exactly the bytes the entry pins, `slcr tools update` MUST leave the manifest unchanged and report the tool up to date, installing the descriptor if the store lacks it.
 
@@ -1396,7 +1548,7 @@ When the source serves exactly the bytes the entry pins, `slcr tools update` MUS
 When the store lost the pinned descriptor, so that `slcr vet` fails, `slcr tools update` reports the tool up to date and installs it, after which `slcr vet` passes.
 
 <a id="REQ-050"></a>
-##### 1.7.5.3 Changes nothing on failure
+##### 1.8.5.3 Changes nothing on failure
 
 A NAME the manifest doesn't declare, and a recorded source that can't be fetched, doesn't exist, leads outside the project (by a symlink, say), or serves bytes that aren't a valid descriptor, MUST fail the update, changing neither the manifest nor the store. So MUST a descriptor store that can't be created.
 
@@ -1437,7 +1589,7 @@ When the source serves a descriptor whose argv uses an undeclared `with` field, 
 When a file stands where the data directory would be, the update fails, saying that it could not create the descriptor store, and leaves the manifest unchanged.
 
 <a id="REQ-051"></a>
-##### 1.7.5.4 tools update usage
+##### 1.8.5.4 tools update usage
 
 `slcr tools update` MUST describe itself and NAME when given `--help`.
 
@@ -1448,7 +1600,7 @@ When a file stands where the data directory would be, the update fails, saying t
 `slcr tools update --help` describes NAME as the name the tool is declared under.
 
 <a id="REQ-052"></a>
-#### 1.7.6 tools install
+#### 1.8.6 tools install
 
 `slcr tools` MUST have an `install` subcommand that fills the descriptor store with every descriptor the manifest pins, exactly as pinned.
 
@@ -1464,7 +1616,7 @@ All of the following must hold:
 *Terms:* [Descriptor store](#TERM-009), [Pin](#TERM-010)
 
 <a id="REQ-053"></a>
-##### 1.7.6.1 Installs what the store lacks
+##### 1.8.6.1 Installs what the store lacks
 
 `slcr tools install` MUST install each descriptor that the manifest's tools pin and that the store lacks or holds corrupted. It fetches the descriptor from the tool's recorded source, and installs it only once its bytes hash to the pin, it is a valid descriptor, and its version is the declared one. A descriptor already installed MUST be left alone, unfetched. Each tool gets a status line on stdout: `installed PIN`, `installed PIN, replacing a corrupted copy`, `already installed`, or `failed`.
 
@@ -1495,7 +1647,7 @@ In a fresh clone whose store is empty, `slcr vet` reports the tool's descriptor 
 With no tools declared, `slcr tools install` says that there is nothing to install, and succeeds.
 
 <a id="REQ-054"></a>
-##### 1.7.6.2 Never re-pins
+##### 1.8.6.2 Never re-pins
 
 `slcr tools install` MUST NOT write the manifest, nor install any bytes but the pinned ones. A source that now serves other bytes, a pinned descriptor that is invalid, and a declared version that isn't the pinned descriptor's each fail that tool, with help naming `slcr tools update` where re-pinning would fix it.
 
@@ -1518,7 +1670,7 @@ When the pin is of an invalid descriptor, the tool fails, explaining why it is i
 When the manifest declares 0.9.0 but the pinned descriptor is 1.0.0, the tool fails as `slcr vet` reports it, and nothing is installed.
 
 <a id="REQ-055"></a>
-##### 1.7.6.3 Reports every tool
+##### 1.8.6.3 Reports every tool
 
 One tool failing MUST NOT stop `slcr tools install` from installing the others. Each failure is a diagnostic on stderr, and the command fails, counting the tools that failed, if any did.
 
@@ -1533,7 +1685,7 @@ When one tool's source serves other bytes, one is installed, and one is not, the
 When a tool's `url` can't be reached, the tool fails, saying why, and neither the manifest nor the store changes.
 
 <a id="REQ-056"></a>
-##### 1.7.6.4 tools install usage
+##### 1.8.6.4 tools install usage
 
 `slcr tools install` MUST take no arguments, and MUST describe itself when given `--help`.
 
@@ -1548,7 +1700,7 @@ When a tool's `url` can't be reached, the tool fails, saying why, and neither th
 `slcr tools install cargo-nextest` is a usage error naming the unexpected argument.
 
 <a id="REQ-057"></a>
-#### 1.7.7 tools remove
+#### 1.8.7 tools remove
 
 `slcr tools` MUST have a `remove` subcommand that removes a tool from the project manifest.
 
@@ -1561,7 +1713,7 @@ All of the following must hold:
 *Terms:* [Tool](#TERM-014)
 
 <a id="REQ-058"></a>
-##### 1.7.7.1 Removes the entry
+##### 1.8.7.1 Removes the entry
 
 `slcr tools remove NAME` MUST delete the entry of the tool declared as NAME, with the comment above it, and the `tools` table too if no tool is left, keeping the rest of the manifest as it was, and report `removed tool NAME VERSION`. The tool's descriptor MUST stay in the store, where other projects may pin it.
 
@@ -1578,7 +1730,7 @@ After `slcr tools add` then `slcr tools remove cargo-nextest`, the manifest is b
 Removing one of two tools from a commented manifest removes that tool's entry and the comment above it, and nothing else.
 
 <a id="REQ-059"></a>
-##### 1.7.7.2 Requires a declared tool
+##### 1.8.7.2 Requires a declared tool
 
 `slcr tools remove` MUST fail for a NAME the manifest doesn't declare, changing nothing, with help naming the tools it does declare, or `slcr tools add` if it declares none.
 
@@ -1589,7 +1741,7 @@ Removing one of two tools from a commented manifest removes that tool's entry an
 `slcr tools remove cargo-nextest` in a project that declares no tools fails, with help to declare one with `slcr tools add`, and leaves the manifest unchanged.
 
 <a id="REQ-060"></a>
-##### 1.7.7.3 tools remove usage
+##### 1.8.7.3 tools remove usage
 
 `slcr tools remove` MUST describe itself and NAME when given `--help`.
 
@@ -1600,7 +1752,7 @@ Removing one of two tools from a commented manifest removes that tool's entry an
 `slcr tools remove --help` describes NAME as the name the tool is declared under.
 
 <a id="REQ-061"></a>
-#### 1.7.8 tools list
+#### 1.8.8 tools list
 
 `slcr tools` MUST have a `list` subcommand that lists the tools the project manifest declares, and whether this machine holds each one's descriptor.
 
@@ -1613,7 +1765,7 @@ All of the following must hold:
 *Terms:* [Tool](#TERM-014)
 
 <a id="REQ-062"></a>
-##### 1.7.8.1 Lists every declared tool
+##### 1.8.8.1 Lists every declared tool
 
 `slcr tools list` MUST write a table of every tool the manifest declares: its name, its version, whether the descriptor store holds its descriptor (`installed` or `not installed`), its source, and its pin. It MUST only read the store, never fetching or installing a descriptor. A manifest that declares no tools MUST be reported as such, with help to declare one.
 
@@ -1630,7 +1782,7 @@ With ast-grep and cargo-nextest declared and only cargo-nextest installed, `slcr
 With no tools declared, `slcr tools list` says so and suggests `slcr tools add <SOURCE>`.
 
 <a id="REQ-063"></a>
-##### 1.7.8.2 Lists in JSON
+##### 1.8.8.2 Lists in JSON
 
 `slcr tools list --format json` MUST write one JSON document instead: the manifest's path and `tools`, each with its `key`, `version`, `source`, `pin`, and `descriptor` (`installed` or `not-installed`). `--format human` is the default, and any other format MUST be a usage error.
 
@@ -1645,7 +1797,7 @@ With no tools declared, `slcr tools list` says so and suggests `slcr tools add <
 `slcr tools list --format yaml` is a usage error listing `human` and `json`.
 
 <a id="REQ-064"></a>
-##### 1.7.8.3 tools list usage
+##### 1.8.8.3 tools list usage
 
 `slcr tools list` MUST describe itself and `--format` when given `--help`.
 
@@ -1656,7 +1808,7 @@ With no tools declared, `slcr tools list` says so and suggests `slcr tools add <
 `slcr tools list --help` describes `--format` and its values.
 
 <a id="REQ-065"></a>
-#### 1.7.9 tools show
+#### 1.8.9 tools show
 
 `slcr tools` MUST have a `show` subcommand that prints the descriptor a declared tool pins: how the tool runs, and what each validator's `with` must hold.
 
@@ -1672,7 +1824,7 @@ All of the following must hold:
 *Terms:* [Validator](#TERM-006), [Tool descriptor](#TERM-008)
 
 <a id="REQ-066"></a>
-##### 1.7.9.1 Prints the pinned descriptor
+##### 1.8.9.1 Prints the pinned descriptor
 
 `slcr tools show NAME` MUST print the descriptor that the tool declared as NAME pins, as the store holds it: its name, version, source, and pin; its argv, working directory, environment, and timeout; the exit codes that pass; and the JSON Schema every validator's `with` must satisfy.
 
@@ -1685,7 +1837,7 @@ All of the following must hold:
 `slcr tools show cargo-nextest` prints its source, pin, argv with its `{with.test}` placeholder, `cwd: nearest Cargo.toml`, `env: none`, `timeout: none`, `pass: 0`, and its validator schema.
 
 <a id="REQ-067"></a>
-##### 1.7.9.2 Shows in JSON
+##### 1.8.9.2 Shows in JSON
 
 `slcr tools show NAME --format json` MUST write one JSON document instead, holding the tool's `key`, and the descriptor's `name`, `version`, `source`, `pin`, `invoke`, `results`, and `schema`. `--format human` is the default.
 
@@ -1696,7 +1848,7 @@ All of the following must hold:
 `slcr tools show cargo-nextest --format json` writes the document, its `invoke` holding the argv as written.
 
 <a id="REQ-068"></a>
-##### 1.7.9.3 Shows only what the project pins
+##### 1.8.9.3 Shows only what the project pins
 
 `slcr tools show` MUST fail, changing nothing, for a NAME the manifest doesn't declare, with help listing the tools it does, and, with the problem `slcr vet` reports, for a descriptor the store doesn't hold, holds corrupted, or holds with another version than the declared one. It MUST only read the store, never fetching or installing a descriptor.
 
@@ -1723,7 +1875,7 @@ When the store's copy no longer hashes to its pin, `slcr tools show` fails, sayi
 When the manifest declares 0.9.0 but the pinned descriptor is 1.0.0, `slcr tools show` fails with help naming `slcr tools update`.
 
 <a id="REQ-069"></a>
-##### 1.7.9.4 tools show usage
+##### 1.8.9.4 tools show usage
 
 `slcr tools show` MUST describe itself, NAME, and `--format` when given `--help`.
 
@@ -1734,7 +1886,7 @@ When the manifest declares 0.9.0 but the pinned descriptor is 1.0.0, `slcr tools
 `slcr tools show --help` describes NAME and `--format`.
 
 <a id="REQ-070"></a>
-### 1.8 check
+### 1.9 check
 
 `slcr` MUST have a `check` subcommand that runs every validator in the project and reports whether each requirement is satisfied, unsatisfied, or unknown. "Check" means only this.
 
@@ -1757,7 +1909,7 @@ All of the following must hold:
 *Terms:* [Validator](#TERM-006), [Satisfaction status](#TERM-015)
 
 <a id="REQ-071"></a>
-#### 1.8.1 Runs every validator
+#### 1.9.1 Runs every validator
 
 `slcr check` MUST work on the project, found as `slcr vet` finds it, and run every validator in every validator file. It MUST write a status line for each validator, in report order (validator files in project order, validators in file order): `green`, `red (exit N)`, `could not be run`, or `interrupted`. Then it writes one summary line per specification, counting its satisfied, unsatisfied, and unknown requirements, and its coverage gaps. Files are named relative to the working directory. It takes no FILE.
 
@@ -1784,7 +1936,7 @@ Run in `src/mail`, `slcr check` names the validator files `../.validators.slcr.t
 `slcr check SPEC.slcr.yml` is a usage error naming the unexpected argument.
 
 <a id="REQ-072"></a>
-#### 1.8.2 Evaluates satisfaction
+#### 1.9.2 Evaluates satisfaction
 
 `slcr check` MUST evaluate each requirement from its validators' outcomes and its refiners' statuses, in strong Kleene logic, so that a status is decided only when every resolution of the unknowns agrees. A requirement without refiners is the AND of its own outcomes, and unknown, a coverage gap, when it has none. A requirement with refiners combines their statuses by its `refinement`: AND leaves out MAY refiners, while OR and XOR count them. The result is ANDed with the requirement's own outcomes. Only `refines` edges count, never containment.
 
@@ -1807,7 +1959,7 @@ When the cart total's validator is red, the cart total and checking out, which i
 When paying by voucher fails but paying by card passes, paying, their OR, is satisfied, and so is checking out.
 
 <a id="REQ-073"></a>
-#### 1.8.3 Fails by severity
+#### 1.9.3 Fails by severity
 
 An unsatisfied requirement MUST be a finding as severe as its modality: for MUST and MUST NOT, a violation, which fails `slcr check`; for SHOULD and SHOULD NOT, a warning; for MAY, an informational finding. A failure that is absorbed is a warning, whatever its modality, except that a MAY stays informational. Warnings fail `slcr check` only under `--deny-warnings`. Unknown requirements and informational findings MUST never fail it.
 
@@ -1836,7 +1988,7 @@ When paying by voucher fails but paying succeeds by card, `slcr check` warns tha
 With three requirements unknown, `slcr check --deny-warnings` succeeds.
 
 <a id="REQ-074"></a>
-#### 1.8.4 Shows why a validator is red
+#### 1.9.4 Shows why a validator is red
 
 `slcr check` MUST repeat a red validator's status on stderr, as severe as its requirement's finding, followed by the last 20 lines of its stderr and of its stdout, saying how many lines there were. A green validator's output MUST NOT be shown.
 
@@ -1849,7 +2001,7 @@ With three requirements unknown, `slcr check --deny-warnings` succeeds.
 A red validator that wrote 30 lines to stdout and an assertion to stderr is shown with its stderr and `stdout, last 20 of 30 lines`; a green validator's `hidden` output appears nowhere.
 
 <a id="REQ-075"></a>
-#### 1.8.5 Reports a validator that can't be run
+#### 1.9.5 Reports a validator that can't be run
 
 A validator that can't be run, such as one whose program isn't on the PATH it would see, MUST be reported `could not be run`, with the reason, labeled at the validator in its file, and MUST fail `slcr check`. It gives its requirement no outcome.
 
@@ -1864,7 +2016,7 @@ A validator that can't be run, such as one whose program isn't on the PATH it wo
 A validator whose tool runs `slcr-no-such-program` is `could not be run`, its requirement is unknown, and `slcr check` fails with `1 validator could not be run`, with help explaining how the PATH is searched.
 
 <a id="REQ-076"></a>
-#### 1.8.6 Installs and vets before running
+#### 1.9.6 Installs and vets before running
 
 Before running anything, `slcr check` MUST install every pinned descriptor the store lacks, as `slcr tools install` does and with a status line for each it installs, unless `--offline` is given, and then vet the project, writing vet's findings to stderr. If an install fails, or the project doesn't vet cleanly (warnings aside), it MUST say why and run no validator.
 
@@ -1893,7 +2045,7 @@ When the store lacks the descriptor and its source is gone, `slcr check` reports
 When a validator names REQ-099, which `shop` lacks, `slcr check` reports the problem and fails, and no validator runs, not even the valid one.
 
 <a id="REQ-077"></a>
-#### 1.8.7 Runs validators in parallel
+#### 1.9.7 Runs validators in parallel
 
 `slcr check` MUST run at most N validators at once, given `--jobs N` (or `-j N`), and by default as many as the machine has CPUs. It MUST write each status line as soon as that validator and every one before it have finished, so its output is the same whatever N is. `--jobs 0` MUST be a usage error. No duration appears in its human output.
 
@@ -1908,7 +2060,7 @@ With validators that finish in reverse order when run at once, `slcr check -j 1`
 `slcr check -j 0` is a usage error saying that N must be at least 1.
 
 <a id="REQ-078"></a>
-#### 1.8.8 Stops when interrupted
+#### 1.9.8 Stops when interrupted
 
 When interrupted (Ctrl-C, SIGINT), `slcr check` MUST stop every validator still running, together with every process it started, start no other, report each unfinished validator `interrupted`, evaluate no requirement, and fail.
 
@@ -1923,7 +2075,7 @@ When interrupted (Ctrl-C, SIGINT), `slcr check` MUST stop every validator still 
 On Unix, SIGINT sent while the second of five validators runs `sleep 30` in the background reports four validators `interrupted` and `1 of 5 validators finished`, kills the `sleep`, and never starts the third validator.
 
 <a id="REQ-079"></a>
-#### 1.8.9 Reports in JSON
+#### 1.9.9 Reports in JSON
 
 `slcr check --format json` MUST write one JSON document to stdout instead of human output: whether the check passed and whether it was interrupted; each descriptor install; vet's report; every validator's run, with its file, position, requirement, tool, outcome and its reason, exit code, duration, and the whole captured stdout and stderr; and, for each specification, its summary and every requirement's status. When vetting fails, the document holds no runs. `--format human` is the default.
 
@@ -1940,7 +2092,7 @@ On Unix, SIGINT sent while the second of five validators runs `sleep 30` in the 
 When vetting fails, `slcr check --format json` writes vet's report and no run, and nothing runs.
 
 <a id="REQ-094"></a>
-#### 1.8.10 Runs validators against the project root
+#### 1.9.10 Runs validators against the project root
 
 `slcr check` MUST take `--slcr-dir` and `--project-root` as `slcr vet` does, and install, vet, and check the project they name. It MUST run each validator against the project root: `{slcr.project_root}`, the `project` working directory, and the top of a `nearest` search MUST be the project root, and `{slcr.validator_dir}`, the `validator-dir` working directory, and the start of a `nearest` search MUST be the directory at the validator file's path, relative to the SLCR directory, under the project root.
 
@@ -1961,7 +2113,7 @@ In the project of AC-228, `slcr check --slcr-dir app --project-root repo` runs g
 `slcr check --help` describes `--slcr-dir` and `--project-root`, and what each defaults to.
 
 <a id="REQ-080"></a>
-#### 1.8.11 check usage
+#### 1.9.11 check usage
 
 `slcr check` MUST describe itself and its options, `--jobs`, `--offline`, `--deny-warnings`, and `--format`, when given `--help`.
 
@@ -1985,7 +2137,7 @@ What `slcr` does whichever subcommand runs: its top-level help, and the options 
 
 <a id="AC-206"></a>**Prints the help without a subcommand**
 
-`slcr` alone lists `init`, `render`, `query`, `slice`, `check`, `vet`, `tools`, and `version`, and exits with status 0.
+`slcr` alone lists `init`, `render`, `query`, `slice`, `diff`, `check`, `vet`, `tools`, and `version`, and exits with status 0.
 
 <a id="AC-207"></a>**Rejects an unknown subcommand**
 
@@ -2329,7 +2481,7 @@ Declaring a tool whose source serves an invalid descriptor, and one whose path i
 
 The library MUST compute what changed between two vetted revisions of a specification, the base and the proposed, as a diff: typed edits, matched by ID, in a fixed order, each fact in exactly one edit and no edit referring to another, which replayed on the base give the proposed document. Computing it MUST be synchronous and pure and MUST NOT fail, and a diff MUST NOT be made any other way than by diffing documents, so that holding one proves it describes its two documents.
 
-*Rationale:* A program that turns a change to a specification into work starts from what changed, and what an edit obliges depends on the field and the node it touches. A line diff compares serializations instead: it shows a moved requirement as one removed and one added, and a change of format as a change of every line. The `slcr diff` command will write what the library computes.
+*Rationale:* A program that turns a change to a specification into work starts from what changed, and what an edit obliges depends on the field and the node it touches. A line diff compares serializations instead: it shows a moved requirement as one removed and one added, and a change of format as a change of every line. `slcr diff` writes what the library computes.
 
 *Depends on:* [Reads and writes documents](#REQ-086)
 
@@ -2370,6 +2522,10 @@ A node in both revisions is reported as a suspected reuse of its ID when every o
 <a id="AC-296"></a>**Reorders only what both lists hold**
 
 A section inserted before its siblings is one added node and reorders nothing, and two swapped siblings are one reorder of their parent's list, with its order before and after.
+
+<a id="AC-317"></a>**Serializes as \`slcr diff\` writes**
+
+The diffs of the canon example in TOML against it in YAML, of the worked example in both directions, and of the rewrite of REQ-003 serialize byte for byte as `slcr diff --format json` writes them.
 
 <a id="REQ-106"></a>
 ### 3.4 Describes its documents with JSON Schemas
@@ -2521,6 +2677,12 @@ A requirement that no validator checks and nothing refines, whose status is ther
 <dd>
 
 A content-addressed store of tool descriptors in `slcr`'s data directory, filed by pin and shared by every project on the machine; a program using the library may name a store of its own. Only `slcr tools add`, `update`, and `install`, `slcr check`, and the library's install, declare, and update ever fill it.
+
+</dd>
+<dt><a id="TERM-021"></a>Diff</dt>
+<dd>
+
+What changed between two revisions of a specification, as typed edits of its graph matched by ID: nodes added, removed, and moved, lists reordered, fields changed, set, and unset, and edges added and removed, in a fixed order, with warnings such as a suspected reuse of an ID. Unlike a diff of lines, it is the same whichever format each revision is written in.
 
 </dd>
 <dt><a id="TERM-005"></a>Finding</dt>

@@ -487,6 +487,12 @@ tool = "cargo-insta"
 with = { target = "library", test = "diff::siblings_in_another_order_are_one_reorder_of_their_parent" }
 
 [[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-317"
+tool = "cargo-insta"
+with = { target = "library", test = "diff::diffs_serialize_as_slcr_diff_writes_them" }
+
+[[validator]]
 requirement = "slcr/REQ-106"
 criterion = "AC-266"
 tool = "cargo-insta-features"
