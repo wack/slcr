@@ -1148,6 +1148,7 @@ All of the following must hold:
 - [Reads each file in its own format](#REQ-123)
 - [Diffs only sound specifications](#REQ-124)
 - [Warns about a suspected ID reuse](#REQ-125)
+- [Writes text as it is](#REQ-128)
 - [Reports in JSON](#REQ-126)
 - [diff usage](#REQ-127)
 
@@ -1176,7 +1177,11 @@ The canon example and its revision `todo-api.proposed.spec.yaml` are reported as
 
 <a id="AC-301"></a>**Reports each kind of edit**
 
-A revision that renames the specification; sets a section's body; retitles a requirement, unsets its rationale, and reorders its children; changes a requirement's body and modality; removes a requirement; moves one into another section and changes what it depends on; adds one with a rationale of two paragraphs and a term it uses; and changes a term's aliases is reported with each of those edits under the node it belongs to, and the other way round with the inverse of each.
+A revision that renames the specification and changes its `$schema`; sets a section's body; retitles a requirement, unsets its rationale, changes its refinement, and reorders its children; changes a requirement's body and modality; reorders a requirement's acceptance criteria, and moves one to another requirement; removes a requirement; moves one into another section and changes what it depends on; adds one with a rationale of two paragraphs and a term it uses; changes a term's aliases and definition; and adds a term is reported with each of those edits under the node it belongs to, and the other way round with the inverse of each.
+
+<a id="AC-318"></a>**Reports a new root and glossary**
+
+A revision that sets the `$schema` of a specification holding only its root and its glossary, puts both, the glossary retitled, under a new root, and adds a new glossary is reported as the old root moved from `root` and the old glossary from `glossary`, and the new ones added there; the other way round, they are moved back and the new ones removed, and the `$schema` is unset.
 
 <a id="REQ-123"></a>
 #### 1.7.2 Reads each file in its own format
@@ -1194,7 +1199,7 @@ The canon example in TOML and in YAML is reported as `no difference`, and the ca
 <a id="REQ-124"></a>
 #### 1.7.3 Diffs only sound specifications
 
-`slcr diff` MUST write each file's findings to stderr as `slcr vet` reports them, diff specifications whose findings are only warnings, and, when either file breaks an invariant, report the findings of both and fail without diffing them.
+`slcr diff` MUST load both files before it fails, and write every problem of each to stderr: that it names no supported format, can't be read, or can't be parsed, and its findings, as `slcr vet` reports them. It MUST diff specifications whose findings are only warnings. When either file can't be loaded or breaks an invariant, it MUST NOT diff them, and MUST fail with one error that names each such file and says whether it could not be loaded or breaks its invariants.
 
 *Depends on:* [Vets requirements files](#REQ-012)
 
@@ -1218,6 +1223,18 @@ A NEW file with a violation is not diffed: the violation is on stderr, and the c
 
 When OLD and NEW both break invariants, the findings of each are on stderr, and the command fails naming both.
 
+<a id="AC-319"></a>**Reports every problem of both files**
+
+When OLD breaks an invariant and NEW is `SPEC.md`, the violation and that `SPEC.md` is in no supported format are both on stderr, and the command fails saying that OLD breaks its invariants and `SPEC.md` could not be loaded.
+
+<a id="AC-320"></a>**Reports a base it can't parse**
+
+An OLD file in YAML with an unknown field fails, with the parse error on stderr, labeled where it is in the named file, and the command saying that OLD could not be loaded.
+
+<a id="AC-321"></a>**Reports a revision it can't parse**
+
+A NEW file in TOML with an unclosed table header fails, with the parse error on stderr, labeled where it is in the named file, and the command saying that NEW could not be loaded.
+
 <a id="REQ-125"></a>
 #### 1.7.4 Warns about a suspected ID reuse
 
@@ -1231,8 +1248,25 @@ When OLD and NEW both break invariants, the findings of each are on stderr, and 
 
 Rewriting both the title and the body of the canon example's REQ-003 is reported as two field changes, with a warning on stderr that REQ-003's ID may have been reused, and exit status 0.
 
+<a id="REQ-128"></a>
+#### 1.7.5 Writes text as it is
+
+`slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it, and so that a value that changed never looks the same before and after: by default, each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line; and should the lines of a changed value before and after still be the same, each backslash of both MUST be written as `\\` too.
+
+*Rationale:* A specification can come from anyone, and its prose is written to a terminal. An escape sequence in a title could clear the screen or rewrite the lines around it, and a change that only adds a line break or a carriage return would otherwise print as two identical lines, hiding a difference the diff reported.
+
+*Acceptance criteria:*
+
+<a id="AC-322"></a>**Escapes what a terminal would act on**
+
+A revision of the canon example whose REQ-003 title holds an escape character and a right-to-left override, and whose body holds a carriage return and a tab, is reported with each of those characters written as an escape, in the node's line and in the values.
+
+<a id="AC-323"></a>**Never writes a changed value alike**
+
+A body that gains only a final line break is reported with `\n` at the end of its new line, and a body whose escape character becomes the text `\u{1b}` is reported with each backslash doubled, so that its lines before and after differ.
+
 <a id="REQ-126"></a>
-#### 1.7.5 Reports in JSON
+#### 1.7.6 Reports in JSON
 
 `slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, exactly as the library serializes it, its warnings included, and write nothing to stderr but the files' findings. `--format human` is the default.
 
@@ -1255,7 +1289,7 @@ Rewriting both the title and the body of the canon example's REQ-003 is reported
 `slcr diff --format json` of the canon example and the rewrite of REQ-003 writes the two field changes and a `suspected-id-reuse` warning naming REQ-003, with nothing on stderr.
 
 <a id="REQ-127"></a>
-#### 1.7.6 diff usage
+#### 1.7.7 diff usage
 
 `slcr diff` MUST require exactly two FILEs, OLD and NEW, fail on a FILE that can't be read or names no supported format, reject a `--format` other than `human` or `json`, and describe itself, its arguments, and its options when given `--help`.
 

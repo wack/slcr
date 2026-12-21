@@ -943,6 +943,12 @@ tool = "cargo-insta"
 with = { target = "cli", test = "diff::diff_reports_each_kind_of_edit" }
 
 [[validator]]
+requirement = "slcr/REQ-122"
+criterion = "AC-318"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_new_root_and_glossary" }
+
+[[validator]]
 requirement = "slcr/REQ-123"
 criterion = "AC-302"
 tool = "cargo-insta"
@@ -973,10 +979,40 @@ tool = "cargo-insta"
 with = { target = "cli", test = "diff::diff_reports_both_files_that_break_their_invariants" }
 
 [[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-319"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_every_problem_of_both_files" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-320"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_an_old_file_it_cannot_parse" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-321"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_new_file_it_cannot_parse" }
+
+[[validator]]
 requirement = "slcr/REQ-125"
 criterion = "AC-307"
 tool = "cargo-insta"
 with = { target = "cli", test = "diff::diff_warns_about_a_suspected_id_reuse" }
+
+[[validator]]
+requirement = "slcr/REQ-128"
+criterion = "AC-322"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_writes_control_characters_as_escapes" }
+
+[[validator]]
+requirement = "slcr/REQ-128"
+criterion = "AC-323"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_never_writes_a_changed_value_alike" }
 
 [[validator]]
 requirement = "slcr/REQ-126"
