@@ -442,6 +442,18 @@ criterion = "AC-234"
 tool = "cargo-insta"
 with = { target = "cli", test = "vet::vet_help" }
 
+[[validator]]
+requirement = "slcr/REQ-118"
+criterion = "AC-286"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_reports_references_out_of_id_order" }
+
+[[validator]]
+requirement = "slcr/REQ-118"
+criterion = "AC-287"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_reports_references_out_of_id_order_in_json" }
+
 # slcr render
 
 [[validator]]

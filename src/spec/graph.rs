@@ -28,7 +28,7 @@ pub const SCHEMA_URL: &str = "https://slcr.dev/reference/schemas/spec/v1.schema.
         rename = "SpecDocument",
         deny_unknown_fields,
         transform = crate::schema::omitted_not_null,
-        description = "One SLCR specification: a requirements document, stored as a graph. The `root` section holds a tree of sections and requirements in sibling order, and the `glossary` holds the terms. The cross edges `refines`, `dependsOn`, and `usesTerm` are ID references held on their source node. The schema describes the grammar of a document; the invariants it can't express (every reference names a node that exists, `refines` and `dependsOn` form no cycle, each requirement has a `refinement` exactly when another requirement refines it) are checked by vetting."
+        description = "One SLCR specification: a requirements document, stored as a graph. The `root` section holds a tree of sections and requirements in sibling order, and the `glossary` holds the terms. The cross edges `refines`, `dependsOn`, and `usesTerm` are ID references held on their source node. The schema describes the grammar of a document; the invariants it can't express (every reference names a node that exists, `refines` and `dependsOn` form no cycle, each requirement has a `refinement` exactly when another requirement refines it, the IDs in each `refines`, `dependsOn`, and `usesTerm` are in ascending ID order, with sections before requirements in `dependsOn`, and the glossary's terms are in ID order) are checked by vetting."
     )
 )]
 #[serde(remote = "Self", rename_all = "camelCase", deny_unknown_fields)]

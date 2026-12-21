@@ -136,7 +136,7 @@ expression: "pretty(&schema_of::<SlcrRequirementsDocument>())"
           "type": "array"
         },
         "dependsOn": {
-          "description": "Requirements or Sections needed to understand or implement this one.\nContext only; never affects satisfaction.",
+          "description": "Requirements or Sections needed to understand or implement this one.\nContext only; never affects satisfaction. Serialized in ID order,\nSections before Requirements.",
           "items": {
             "$ref": "#/$defs/DependencyId"
           },
@@ -165,7 +165,7 @@ expression: "pretty(&schema_of::<SlcrRequirementsDocument>())"
           "description": "How the requirements that refine this one combine. Present exactly\nwhen at least one requirement refines this one."
         },
         "refines": {
-          "description": "Requirements this one helps satisfy. Always explicit: nesting never\nimplies refinement.",
+          "description": "Requirements this one helps satisfy. Always explicit: nesting never\nimplies refinement. Serialized in ID order.",
           "items": {
             "$ref": "#/$defs/RequirementId"
           },
@@ -178,7 +178,7 @@ expression: "pretty(&schema_of::<SlcrRequirementsDocument>())"
           "description": "A short name for the requirement."
         },
         "usesTerm": {
-          "description": "Terms whose definitions this node's slice pulls in.",
+          "description": "Terms whose definitions this node's slice pulls in. Serialized in ID\norder.",
           "items": {
             "$ref": "#/$defs/TermId"
           },
@@ -230,7 +230,7 @@ expression: "pretty(&schema_of::<SlcrRequirementsDocument>())"
           "description": "The heading of the section."
         },
         "usesTerm": {
-          "description": "Terms whose definitions this node's slice pulls in.",
+          "description": "Terms whose definitions this node's slice pulls in. Serialized in ID\norder.",
           "items": {
             "$ref": "#/$defs/TermId"
           },
@@ -332,7 +332,7 @@ expression: "pretty(&schema_of::<SlcrRequirementsDocument>())"
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "One SLCR specification: a requirements document, stored as a graph. The `root` section holds a tree of sections and requirements in sibling order, and the `glossary` holds the terms. The cross edges `refines`, `dependsOn`, and `usesTerm` are ID references held on their source node. The schema describes the grammar of a document; the invariants it can't express (every reference names a node that exists, `refines` and `dependsOn` form no cycle, each requirement has a `refinement` exactly when another requirement refines it) are checked by vetting.",
+  "description": "One SLCR specification: a requirements document, stored as a graph. The `root` section holds a tree of sections and requirements in sibling order, and the `glossary` holds the terms. The cross edges `refines`, `dependsOn`, and `usesTerm` are ID references held on their source node. The schema describes the grammar of a document; the invariants it can't express (every reference names a node that exists, `refines` and `dependsOn` form no cycle, each requirement has a `refinement` exactly when another requirement refines it, the IDs in each `refines`, `dependsOn`, and `usesTerm` are in ascending ID order, with sections before requirements in `dependsOn`, and the glossary's terms are in ID order) are checked by vetting.",
   "properties": {
     "$schema": {
       "description": "The JSON Schema this document claims to conform to.",

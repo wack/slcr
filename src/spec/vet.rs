@@ -13,7 +13,7 @@ use thiserror::Error;
 
 use super::graph::SlcrRequirementsDocument;
 use super::id::{DependencyId, RequirementId, TermId};
-use super::node::{Modality, Refinement, Requirement};
+use super::node::{Modality, Refinement, Requirement, Section, SectionChild};
 
 /// The invariants a specification graph breaks, in document order.
 #[derive(Debug, Error, Diagnostic, PartialEq, Eq)]
@@ -81,6 +81,19 @@ pub enum Violation {
 
     #[error("glossary term {term} follows {previous}; terms must be serialized in ID order")]
     TermOutOfOrder { term: TermId, previous: TermId },
+
+    #[error(
+        "{from} lists {to} after {previous} in `{relation}`; references must be serialized in ID order"
+    )]
+    #[diagnostic(help(
+        "list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements"
+    ))]
+    ReferenceOutOfOrder {
+        from: String,
+        relation: Relation,
+        to: String,
+        previous: String,
+    },
 }
 
 fn arrows(path: &[RequirementId]) -> String {
@@ -223,6 +236,7 @@ fn violations(graph: &SlcrRequirementsDocument) -> Vec<Violation> {
         dangling_references(graph, &requirements),
         cycles(&requirements),
         refinement_presence(&requirements),
+        reference_order(graph),
         term_order(graph),
     ]
     .into_iter()
@@ -565,6 +579,62 @@ fn refinement_presence(requirements: &[&Requirement]) -> Vec<Violation> {
         .collect()
 }
 
+/// The IDs in every `refines`, `dependsOn`, and `usesTerm` are serialized in
+/// ascending ID order, so a node's edges have one spelling. Reported in
+/// document order, as [term_order] reports terms: each ID that follows a
+/// greater one. Grammar already rejects an ID repeated in one array.
+fn reference_order(graph: &SlcrRequirementsDocument) -> Vec<Violation> {
+    fn check<T: Display + Ord>(
+        from: &dyn Display,
+        relation: Relation,
+        ids: &[T],
+        violations: &mut Vec<Violation>,
+    ) {
+        violations.extend(ids.windows(2).filter(|pair| pair[1] < pair[0]).map(|pair| {
+            Violation::ReferenceOutOfOrder {
+                from: from.to_string(),
+                relation,
+                to: pair[1].to_string(),
+                previous: pair[0].to_string(),
+            }
+        }));
+    }
+
+    fn visit_section(section: &Section, violations: &mut Vec<Violation>) {
+        check(
+            section.id(),
+            Relation::UsesTerm,
+            section.uses_term(),
+            violations,
+        );
+        for child in section.children() {
+            match child {
+                SectionChild::Section(child) => visit_section(child, violations),
+                SectionChild::Requirement(child) => visit_requirement(child, violations),
+            }
+        }
+    }
+
+    fn visit_requirement(requirement: &Requirement, violations: &mut Vec<Violation>) {
+        let id = requirement.id();
+        check(id, Relation::Refines, requirement.refines(), violations);
+        check(
+            id,
+            Relation::DependsOn,
+            requirement.depends_on(),
+            violations,
+        );
+        check(id, Relation::UsesTerm, requirement.uses_term(), violations);
+        for child in requirement.children() {
+            visit_requirement(child, violations);
+        }
+    }
+
+    let mut violations = Vec::new();
+    visit_section(graph.root(), &mut violations);
+    violations
+}
+
 /// Glossary terms are serialized in ID order. A repeated ID is reported by
 /// [duplicate_ids] instead.
 fn term_order(graph: &SlcrRequirementsDocument) -> Vec<Violation> {
@@ -814,8 +884,8 @@ mod tests {
         let mut three = req("REQ-003", "It MUST work.", "MUST");
         let four = req("REQ-004", "It MUST work.", "MUST");
         one["dependsOn"] = json!(["REQ-002"]);
-        two["dependsOn"] = json!(["REQ-004", "REQ-003"]);
-        three["dependsOn"] = json!(["REQ-002", "SEC-001"]);
+        two["dependsOn"] = json!(["REQ-003", "REQ-004"]);
+        three["dependsOn"] = json!(["SEC-001", "REQ-002"]);
         assert_eq!(
             violations(graph(vec![one, two, three, four], vec![])),
             [Violation::Cycle {
@@ -889,20 +959,20 @@ mod tests {
     }
 
     /// Requirements REQ-001 to REQ-`count`, where each `(from, to)` pair is
-    /// a `dependsOn` edge.
+    /// a `dependsOn` edge, listed in ID order.
     fn depending(count: u32, pairs: &[(u32, u32)]) -> Value {
-        let mut targets: HashMap<u32, Vec<String>> = HashMap::new();
+        let mut targets: HashMap<u32, Vec<u32>> = HashMap::new();
         for (from, to) in pairs {
-            targets
-                .entry(*from)
-                .or_default()
-                .push(format!("REQ-{to:03}"));
+            targets.entry(*from).or_default().push(*to);
         }
         let requirements = (1..=count)
             .map(|number| {
                 let mut requirement = req(&format!("REQ-{number:03}"), "It MUST work.", "MUST");
-                if let Some(targets) = targets.remove(&number) {
-                    requirement["dependsOn"] = json!(targets);
+                if let Some(mut targets) = targets.remove(&number) {
+                    targets.sort_unstable();
+                    let ids: Vec<String> =
+                        targets.iter().map(|to| format!("REQ-{to:03}")).collect();
+                    requirement["dependsOn"] = json!(ids);
                 }
                 requirement
             })
@@ -935,8 +1005,10 @@ mod tests {
 
     #[test]
     fn a_cycle_need_not_pass_through_the_smallest_node_of_its_tangle() {
-        // REQ-001 → REQ-002 → REQ-003 → REQ-002, and REQ-003 → REQ-001.
-        let value = depending(3, &[(1, 2), (2, 3), (3, 2), (3, 1)]);
+        // REQ-001 → REQ-002 → REQ-003 → REQ-002, and REQ-003 → REQ-004 →
+        // REQ-001. REQ-003 names REQ-002 first, so the walk from REQ-001
+        // closes a cycle without it.
+        let value = depending(4, &[(1, 2), (2, 3), (3, 2), (3, 4), (4, 1)]);
         assert_eq!(violations(value), [depends_on_cycle(&[2, 3, 2])]);
     }
 
@@ -1046,6 +1118,157 @@ mod tests {
     fn term_order_is_numeric() {
         let terms = vec![term("TERM-999"), term("TERM-1000")];
         assert_eq!(violations(graph(vec![], terms)), []);
+    }
+
+    /// REQ-001 and REQ-002, which REQ-003 refines, and REQ-003 with
+    /// `refines`, `dependsOn`, and `usesTerm` as given, under a root that
+    /// uses `root_terms`, beside TERM-001 and TERM-002.
+    fn referencing(
+        refines: Value,
+        depends_on: Value,
+        uses_term: Value,
+        root_terms: Value,
+    ) -> Value {
+        let mut one = req("REQ-001", "It MUST work.", "MUST");
+        let mut two = req("REQ-002", "It MUST work.", "MUST");
+        one["refinement"] = json!("AND");
+        two["refinement"] = json!("AND");
+        let mut three = req("REQ-003", "It MUST work.", "MUST");
+        three["refines"] = refines;
+        three["dependsOn"] = depends_on;
+        three["usesTerm"] = uses_term;
+        let mut value = graph(
+            vec![one, two, three],
+            vec![term("TERM-001"), term("TERM-002")],
+        );
+        value["root"]["usesTerm"] = root_terms;
+        value
+    }
+
+    fn out_of_order(from: &str, relation: Relation, to: &str, previous: &str) -> Violation {
+        Violation::ReferenceOutOfOrder {
+            from: from.to_owned(),
+            relation,
+            to: to.to_owned(),
+            previous: previous.to_owned(),
+        }
+    }
+
+    #[test]
+    fn references_must_be_in_id_order() {
+        let value = referencing(
+            json!(["REQ-002", "REQ-001"]),
+            json!(["REQ-001", "SEC-001"]),
+            json!(["TERM-002", "TERM-001"]),
+            json!(["TERM-002", "TERM-001"]),
+        );
+        assert_eq!(
+            violations(value),
+            [
+                out_of_order("SEC-001", Relation::UsesTerm, "TERM-001", "TERM-002"),
+                out_of_order("REQ-003", Relation::Refines, "REQ-001", "REQ-002"),
+                out_of_order("REQ-003", Relation::DependsOn, "SEC-001", "REQ-001"),
+                out_of_order("REQ-003", Relation::UsesTerm, "TERM-001", "TERM-002"),
+            ]
+        );
+    }
+
+    #[test]
+    fn references_in_id_order_pass() {
+        let value = referencing(
+            json!(["REQ-001", "REQ-002"]),
+            json!(["SEC-001", "SEC-100", "REQ-001", "REQ-002"]),
+            json!(["TERM-001", "TERM-002"]),
+            json!(["TERM-001", "TERM-002"]),
+        );
+        assert_eq!(violations(value), []);
+    }
+
+    #[test]
+    fn reference_order_is_numeric() {
+        let section = |id: &str| json!({ "kind": "section", "id": id, "title": "A section" });
+        let mut one = req("REQ-001", "It MUST work.", "MUST");
+        one["dependsOn"] = json!(["SEC-999", "SEC-1000", "REQ-999", "REQ-1000"]);
+        let value = graph(
+            vec![
+                one,
+                section("SEC-999"),
+                section("SEC-1000"),
+                req("REQ-999", "It MUST work.", "MUST"),
+                req("REQ-1000", "It MUST work.", "MUST"),
+            ],
+            vec![],
+        );
+        assert_eq!(violations(value), []);
+
+        let mut one = req("REQ-001", "It MUST work.", "MUST");
+        one["dependsOn"] = json!(["REQ-1000", "REQ-999"]);
+        let value = graph(
+            vec![
+                one,
+                req("REQ-999", "It MUST work.", "MUST"),
+                req("REQ-1000", "It MUST work.", "MUST"),
+            ],
+            vec![],
+        );
+        assert_eq!(
+            violations(value),
+            [out_of_order(
+                "REQ-001",
+                Relation::DependsOn,
+                "REQ-999",
+                "REQ-1000"
+            )]
+        );
+    }
+
+    #[test]
+    fn each_reference_after_a_greater_one_is_reported() {
+        let mut one = req("REQ-001", "It MUST work.", "MUST");
+        one["usesTerm"] = json!(["TERM-003", "TERM-001", "TERM-002"]);
+        let terms = vec![term("TERM-001"), term("TERM-002"), term("TERM-003")];
+        assert_eq!(
+            violations(graph(vec![one], terms)),
+            [out_of_order(
+                "REQ-001",
+                Relation::UsesTerm,
+                "TERM-001",
+                "TERM-003"
+            )]
+        );
+    }
+
+    #[test]
+    fn aliases_keep_the_author_s_order() {
+        let mut defined = term("TERM-001");
+        defined["aliases"] = json!(["Zeta", "Alpha"]);
+        assert_eq!(violations(graph(vec![], vec![defined])), []);
+    }
+
+    #[test]
+    fn a_document_with_references_out_of_order_is_not_vetted() {
+        let value = referencing(
+            json!(["REQ-002", "REQ-001"]),
+            json!(["SEC-001"]),
+            json!(["TERM-001"]),
+            json!(["TERM-001"]),
+        );
+        let error = serde_json::from_value::<SlcrRequirementsDocument>(value.clone()).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("REQ-003 lists REQ-001 after REQ-002 in `refines`"),
+            "{error}"
+        );
+        assert_eq!(
+            unvetted(value).report().violations(),
+            [out_of_order(
+                "REQ-003",
+                Relation::Refines,
+                "REQ-001",
+                "REQ-002"
+            )]
+        );
     }
 
     #[test]
@@ -1311,6 +1534,16 @@ mod tests {
                 },
                 json!({ "code": "term-out-of-order", "term": "TERM-001", "previous": "TERM-1000" }),
             ),
+            (
+                out_of_order("REQ-003", Relation::DependsOn, "SEC-001", "REQ-001"),
+                json!({
+                    "code": "reference-out-of-order",
+                    "from": "REQ-003",
+                    "relation": "dependsOn",
+                    "to": "SEC-001",
+                    "previous": "REQ-001"
+                }),
+            ),
         ];
         for (violation, expected) in cases {
             let finding = Finding::Violation(&violation);
@@ -1372,6 +1605,10 @@ mod tests {
                     previous: TermId::new(2),
                 },
                 "glossary term TERM-001 follows TERM-002; terms must be serialized in ID order",
+            ),
+            (
+                out_of_order("SEC-001", Relation::UsesTerm, "TERM-001", "TERM-002"),
+                "SEC-001 lists TERM-001 after TERM-002 in `usesTerm`; references must be serialized in ID order",
             ),
         ];
         for (violation, message) in cases {

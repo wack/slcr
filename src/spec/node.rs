@@ -85,7 +85,8 @@ pub struct Section {
         skip_serializing_if = "Option::is_none"
     )]
     body: Option<Markdown>,
-    /// Terms whose definitions this node's slice pulls in.
+    /// Terms whose definitions this node's slice pulls in. Serialized in ID
+    /// order.
     #[cfg_attr(
         feature = "schemars",
         schemars(extend("minItems" = 1, "uniqueItems" = true))
@@ -217,7 +218,7 @@ pub struct Requirement {
     )]
     refinement: Option<Refinement>,
     /// Requirements this one helps satisfy. Always explicit: nesting never
-    /// implies refinement.
+    /// implies refinement. Serialized in ID order.
     #[cfg_attr(
         feature = "schemars",
         schemars(extend("minItems" = 1, "uniqueItems" = true))
@@ -229,7 +230,8 @@ pub struct Requirement {
     )]
     refines: Vec<RequirementId>,
     /// Requirements or Sections needed to understand or implement this one.
-    /// Context only; never affects satisfaction.
+    /// Context only; never affects satisfaction. Serialized in ID order,
+    /// Sections before Requirements.
     #[cfg_attr(
         feature = "schemars",
         schemars(extend("minItems" = 1, "uniqueItems" = true))
@@ -240,7 +242,8 @@ pub struct Requirement {
         skip_serializing_if = "Vec::is_empty"
     )]
     depends_on: Vec<DependencyId>,
-    /// Terms whose definitions this node's slice pulls in.
+    /// Terms whose definitions this node's slice pulls in. Serialized in ID
+    /// order.
     #[cfg_attr(
         feature = "schemars",
         schemars(extend("minItems" = 1, "uniqueItems" = true))

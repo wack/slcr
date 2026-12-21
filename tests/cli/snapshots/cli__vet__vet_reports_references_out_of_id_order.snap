@@ -1,0 +1,38 @@
+---
+source: tests/cli/vet.rs
+info:
+  program: slcr
+  args:
+    - vet
+    - unordered.yaml
+    - ordered.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+unordered.yaml: 4 violations
+ordered.yaml: ok
+
+----- stderr -----
+  × unordered.yaml: 4 violations
+
+Error: 
+  × SEC-001 lists TERM-001 after TERM-002 in `usesTerm`; references must be serialized in ID order
+  help: list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements
+
+Error: 
+  × REQ-001 lists REQ-999 after REQ-1000 in `refines`; references must be serialized in ID order
+  help: list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements
+
+Error: 
+  × REQ-001 lists SEC-001 after REQ-999 in `dependsOn`; references must be serialized in ID order
+  help: list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements
+
+Error: 
+  × REQ-001 lists TERM-001 after TERM-002 in `usesTerm`; references must be serialized in ID order
+  help: list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements
+
+Error:   × vetting failed for 1 of 2 files

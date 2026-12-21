@@ -432,7 +432,12 @@ truth for field names, grammar, and the `x-vetInvariants` list.
   collected and reported together, in document order. To see the findings
   instead of failing, read an `UnvettedDocument` (or load
   `RequirementsFile::unvetted()`), whose `report()` returns a `vet::Report`
-  of every violation and warning.
+  of every violation and warning. Canonical form includes order: glossary
+  terms, and the IDs in each `refines`, `dependsOn`, and `usesTerm` (in
+  `dependsOn`, sections before requirements, as `DependencyId`'s `Ord`
+  has it), are in ascending ID order (`TermOutOfOrder`,
+  `ReferenceOutOfOrder`); `aliases` keep their author's order. `slcr`
+  never sorts them itself.
 - `file.rs` — `RequirementsFile`, a caller-chosen path whose extension selects the
   format.
 
@@ -910,8 +915,9 @@ installed (`cargo install --locked cargo-insta cargo-nextest`).
   criterion it proves, adding a criterion if none fits. IDs are never
   renumbered or reused: take the next free one (`slcr query "MATCH (n)
   WHERE n.id STARTS WITH 'REQ-' RETURN n.id ORDER BY n.id DESC LIMIT 1"`),
-  and keep Glossary terms in ID order. Requirement bodies must state their
-  modality keyword, since CI denies warnings.
+  and keep Glossary terms, and the IDs in every `refines`, `dependsOn`, and
+  `usesTerm`, in ID order (`vet` fails otherwise). Requirement bodies must
+  state their modality keyword, since CI denies warnings.
 - `SPEC.md` is `SPEC.slcr.toml` rendered, and is committed. After changing
   the spec, or the renderer's output, run `cargo run -- render` and commit
   `SPEC.md` with it.

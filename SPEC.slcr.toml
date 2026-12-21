@@ -212,7 +212,7 @@ rationale = "A desktop application creates a repository's specification and mani
 modality = "MUST"
 refines = ["REQ-004"]
 dependsOn = ["REQ-007", "REQ-008"]
-usesTerm = ["TERM-018", "TERM-003"]
+usesTerm = ["TERM-003", "TERM-018"]
 
 [[root.children.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
@@ -558,7 +558,7 @@ rationale = "A desktop application that tracks a user's repositories keeps each 
 modality = "MUST"
 refines = ["REQ-011"]
 dependsOn = ["REQ-015"]
-usesTerm = ["TERM-018", "TERM-019", "TERM-007"]
+usesTerm = ["TERM-007", "TERM-018", "TERM-019"]
 
 [[root.children.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
@@ -616,6 +616,28 @@ kind = "acceptanceCriterion"
 id = "AC-214"
 title = "Rejects numbers where strings belong"
 body = "`slcr vet` given YAML files with `formatVersion: 1` and with `title: 2024` reports that each could not be loaded, labeling the value with help that it must be quoted, while the file with `title: \"2024\"` is `ok`."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-118"
+title = "Keeps references in ID order"
+body = "`slcr vet` MUST report as a violation each `refines`, `dependsOn`, or `usesTerm` array, on a requirement or a section, whose IDs are not in ascending ID order, naming the node, the field, and each ID that follows a greater one. IDs order by number, so `REQ-999` comes before `REQ-1000`, and in `dependsOn` sections come before requirements. It MUST NOT report the order of a term's `aliases`, which stays its author's."
+rationale = "Canonical form gives each graph one spelling. Were these arrays in any order, two specifications holding the same edges could differ, and a diff that compares them as sets could not rebuild a document exactly. Glossary terms follow the same rule."
+modality = "MUST"
+refines = ["REQ-011"]
+usesTerm = ["TERM-001", "TERM-005"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-286"
+title = "Reports references out of ID order"
+body = "Given a specification whose root section lists `TERM-002` before `TERM-001` in `usesTerm`, and whose requirement lists `REQ-1000` before `REQ-999` in `refines`, a requirement before a section in `dependsOn`, and `TERM-002` before `TERM-001` in `usesTerm`, `slcr vet` reports four violations, each naming its node, its field, and the ID out of place, and exits with status 1. The same specification with those arrays in order, and a term's `aliases` out of alphabetical order, is `ok`."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-287"
+title = "Reports references out of ID order in JSON"
+body = "`slcr vet --format json` reports the same four violations, each with the `code` `reference-out-of-order`, the node in `from`, the field in `relation`, the ID out of place in `to`, and the ID it follows in `previous`."
 
 [[root.children.children.children]]
 kind = "requirement"
@@ -2559,7 +2581,7 @@ body = "The `slcr` crate MUST let a program create, vet, install, and check a pr
 rationale = "A desktop application that tracks a user's repositories keeps each one's SLCR files in its own data directory, and runs SLCR in its own process, alongside other projects' checks, rather than through the CLI."
 modality = "MUST"
 refinement = "AND"
-usesTerm = ["TERM-018", "TERM-019", "TERM-009"]
+usesTerm = ["TERM-009", "TERM-018", "TERM-019"]
 
 [[root.children.children.children]]
 kind = "requirement"
@@ -2568,7 +2590,7 @@ title = "Vets a project kept anywhere"
 body = "The library MUST vet a project given its SLCR directory, its project root, and a descriptor store, including its validator files and the descriptors its tools pin, and MUST report what it finds in the JSON document `slcr vet --format json --project-root ROOT` writes when run in the SLCR directory."
 modality = "MUST"
 refines = ["REQ-096"]
-dependsOn = ["REQ-093", "REQ-014", "REQ-017", "REQ-018"]
+dependsOn = ["REQ-014", "REQ-017", "REQ-018", "REQ-093"]
 
 [[root.children.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
@@ -2677,8 +2699,8 @@ title = "Creates a project kept anywhere"
 body = "The library MUST create a specification in an SLCR directory its caller names, and, when that directory holds no `SLCR.toml`, the manifest that lists it, writing what `slcr init --slcr-dir` writes for the same name and title. It MUST NOT overwrite a file or create a directory, and creates both files or neither."
 modality = "MUST"
 refines = ["REQ-096"]
-dependsOn = ["REQ-103", "REQ-009"]
-usesTerm = ["TERM-018", "TERM-003"]
+dependsOn = ["REQ-009", "REQ-103"]
+usesTerm = ["TERM-003", "TERM-018"]
 
 [[root.children.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
@@ -2695,7 +2717,7 @@ rationale = "An application that keeps a repository's SLCR files manages the rep
 modality = "MUST"
 refines = ["REQ-096"]
 dependsOn = ["REQ-043", "REQ-044", "REQ-045", "REQ-048", "REQ-050", "REQ-058", "REQ-095"]
-usesTerm = ["TERM-014", "TERM-009"]
+usesTerm = ["TERM-009", "TERM-014"]
 
 [[root.children.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
@@ -2797,7 +2819,7 @@ title = "Writes the results of init and tools as JSON"
 body = "The results the library returns for creating a project, and for declaring, updating, removing, and installing tools, MUST serialize as JSON objects with camelCase keys, naming the manifest or specification as the path its status line shows and the other fields that line names, and MUST each have a schema that describes them."
 modality = "MUST"
 refines = ["REQ-106"]
-dependsOn = ["REQ-104", "REQ-105", "REQ-098"]
+dependsOn = ["REQ-098", "REQ-104", "REQ-105"]
 
 [[root.children.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
