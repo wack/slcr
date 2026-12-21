@@ -313,6 +313,45 @@ fn a_node_rewritten_whole_is_a_suspected_reuse() {
 }
 
 #[test]
+fn a_node_whose_only_content_is_its_title_is_renamed_without_a_warning() {
+    // SEC-003, "Controllers", has no body in either document.
+    let base = todo_api();
+    let mut proposed = base.clone();
+    assert!(proposed["root"]["children"][1].get("body").is_none());
+    proposed["root"]["children"][1]["title"] = "Handlers".into();
+    let renamed = diff(&read(base), &read(proposed));
+    assert!(matches!(
+        renamed.edits(),
+        [Edit::FieldChanged {
+            change: FieldChange::Title { node, .. }
+        }] if *node == NodeId::Section(crate::SectionId::new(3))
+    ));
+    assert!(renamed.warnings().is_empty());
+}
+
+#[test]
+fn a_content_field_left_alike_is_no_reuse() {
+    // REQ-007 gets the same rationale in both documents.
+    let mut base = todo_api();
+    base["root"]["children"][2]["children"][0]["rationale"] = "Items need storing.".into();
+    let mut proposed = base.clone();
+    let table = &mut proposed["root"]["children"][2]["children"][0];
+    table["title"] = "Something else".into();
+    table["body"] = "It MUST do something else.".into();
+    let kept = diff(&read(base.clone()), &read(proposed.clone()));
+    assert_eq!(kept.edits().len(), 2);
+    assert!(kept.warnings().is_empty());
+    // Changing the rationale as well changes every content field.
+    proposed["root"]["children"][2]["children"][0]["rationale"] = "Something else again.".into();
+    assert_eq!(
+        diff(&read(base), &read(proposed)).warnings(),
+        [Warning::SuspectedIdReuse {
+            node: NodeId::Requirement(crate::RequirementId::new(7))
+        }]
+    );
+}
+
+#[test]
 fn an_added_node_carries_its_own_fields_only() {
     let base = read(todo_api());
     let diff = Diff::added(&base);

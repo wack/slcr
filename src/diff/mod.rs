@@ -408,7 +408,9 @@ pub enum Place {
     Children { parent: NodeId, index: usize },
     /// The `acceptanceCriteria` of a requirement.
     AcceptanceCriteria { parent: RequirementId, index: usize },
-    /// The glossary's `terms`, which are in ID order.
+    /// The glossary's `terms`, which are in ID order. A term's parent is
+    /// the document's glossary, whichever section holds that role, so no
+    /// parent ID is recorded.
     Terms { index: usize },
 }
 
@@ -595,11 +597,16 @@ impl Edge {
     rename_all_fields = "camelCase"
 )]
 pub enum Warning {
-    /// A node in both documents whose every content field changed: its
-    /// `title` and each of its prose fields (`body`, `rationale`,
-    /// `definition`, and `aliases`) that either document gives it, as long
-    /// as it has one besides the title. IDs are never reused, so this is
-    /// most likely an unrelated node written under the old one's ID.
+    /// A node in both documents whose every content field changed. Its
+    /// content fields are its `title` and each of `body`, `rationale`,
+    /// `definition`, and `aliases` that either document gives it; a
+    /// requirement's `modality` and `refinement` are not content. A field
+    /// present and unchanged, such as a rationale both documents give
+    /// alike, means no warning. A node whose only content field is its
+    /// title, such as a section with no body in either document, never
+    /// warns, so renaming it is not reported. IDs are never reused, so
+    /// this is most likely an unrelated node written under the old one's
+    /// ID.
     #[error("every content field of {node} changed; was its ID reused for another node?")]
     #[diagnostic(
         severity(Warning),

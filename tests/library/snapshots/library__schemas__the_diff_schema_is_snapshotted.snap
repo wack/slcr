@@ -504,7 +504,7 @@ expression: "pretty(&schema_of::<Diff>())"
         },
         {
           "additionalProperties": false,
-          "description": "The glossary's `terms`, which are in ID order.",
+          "description": "The glossary's `terms`, which are in ID order. A term's parent is\nthe document's glossary, whichever section holds that role, so no\nparent ID is recorded.",
           "properties": {
             "in": {
               "const": "terms",
@@ -552,7 +552,7 @@ expression: "pretty(&schema_of::<Diff>())"
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "A node in both documents whose every content field changed: its\n`title` and each of its prose fields (`body`, `rationale`,\n`definition`, and `aliases`) that either document gives it, as long\nas it has one besides the title. IDs are never reused, so this is\nmost likely an unrelated node written under the old one's ID.",
+          "description": "A node in both documents whose every content field changed. Its\ncontent fields are its `title` and each of `body`, `rationale`,\n`definition`, and `aliases` that either document gives it; a\nrequirement's `modality` and `refinement` are not content. A field\npresent and unchanged, such as a rationale both documents give\nalike, means no warning. A node whose only content field is its\ntitle, such as a section with no body in either document, never\nwarns, so renaming it is not reported. IDs are never reused, so\nthis is most likely an unrelated node written under the old one's\nID.",
           "properties": {
             "code": {
               "const": "suspected-id-reuse",

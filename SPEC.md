@@ -2365,7 +2365,7 @@ The diff that adds the canon example adds the specification, each of its eightee
 
 <a id="AC-295"></a>**Warns of a reused ID**
 
-A requirement whose title and body both changed is reported as a suspected reuse of its ID, and one whose title alone changed is not.
+A node in both revisions is reported as a suspected reuse of its ID when every one of its content fields changed. Its content fields are its title and each of its body, rationale, definition, and aliases that either revision gives it; a requirement's modality and refinement are not content. So a requirement whose title and body both changed is reported, one whose title alone changed is not, and one whose title and body changed but whose rationale is the same in both is not. A node whose only content field is its title, such as a section without a body, is never reported, so renaming it is not a suspected reuse.
 
 <a id="AC-296"></a>**Reorders only what both lists hold**
 

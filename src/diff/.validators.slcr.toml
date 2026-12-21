@@ -72,6 +72,18 @@ with = { test = "diff::tests::a_node_rewritten_whole_is_a_suspected_reuse" }
 
 [[validator]]
 requirement = "slcr/REQ-119"
+criterion = "AC-295"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_node_whose_only_content_is_its_title_is_renamed_without_a_warning" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-295"
+tool = "cargo-nextest-lib"
+with = { test = "diff::tests::a_content_field_left_alike_is_no_reuse" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
 criterion = "AC-296"
 tool = "cargo-nextest-lib"
 with = { test = "diff::tests::a_child_inserted_before_its_siblings_reorders_nothing" }

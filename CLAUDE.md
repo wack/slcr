@@ -531,8 +531,10 @@ text). The caller pairs the documents; nodes are matched by ID.
   `root`, `glossary`, `children`, `acceptanceCriteria`, or `terms`, with an
   index: in the base for a removal and `from`, in the proposed for an
   addition and `to`. `Warning::SuspectedIdReuse`: a node in both whose
-  title and every prose field either side gives it changed, when it has
-  one besides the title.
+  content fields all changed: its title and each of `body`, `rationale`,
+  `definition`, and `aliases` either side gives it (never `modality` or
+  `refinement`). A node whose only content field is its title never
+  warns, so a rename alone is never reported.
 - `flat.rs` — `Flat::of` reads a document into nodes with places, ordered
   lists, and a set of edges, destructuring every node type exhaustively
   (the node fields are `pub(crate)` for it): a new field fails to compile
