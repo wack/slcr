@@ -114,10 +114,12 @@ desktop app that keeps each repository's SLCR files in its own data
 directory (spec section "Library"). It does what the CLI does, through the
 same code, and never anything of its own: a change to how the CLI reads,
 vets, renders, slices, queries, inits, installs, manages tools, or checks
-changes the library with it. `src/lib.rs` documents the surface; keep it
-small, and re-export what it needs rather than making modules public
-wholesale (`spec`, `query`, `vet`, and `check` are public because their
-types are the data model or the reports).
+changes the library with it. The one exception, for now, is `diff`, which
+lands before `slcr diff` (MULTI-2201) and is what that command will write.
+`src/lib.rs` documents the surface; keep it small, and re-export what it
+needs rather than making modules public wholesale (`spec`, `query`, `vet`,
+`check`, and `diff` are public because their types are the data model or
+the reports).
 
 - `Format` (`parse`, `serialize`), `SlcrRequirementsDocument`,
   `UnvettedDocument`, and the `spec` types read and write documents.
@@ -132,6 +134,10 @@ types are the data model or the reports).
 - `render`, `slice`, and `query` produce what `slcr render`, `slcr slice`,
   and `slcr query --format json` (`Rows::to_json`) write; `query` takes an
   optional deadline (`SpecGraph::query_until`, see Queries).
+- `diff(base, proposed)` returns a `diff::Diff` (see Diffs); `Diff::added`
+  and `Diff::removed` diff a specification absent on one side. Nothing
+  else makes a `Diff`: it has no public constructor and no `Deserialize`,
+  and the library has no public way to change a document.
 - `Manifest::parse` reads `SLCR.toml` text; `Manifest::to_toml` writes it as
   `slcr tools add` writes entries (`insert_tool`). Neither fetches.
 - `check::Report` (`src/check/report.rs`) reads back `slcr check --format
@@ -162,8 +168,9 @@ types are the data model or the reports).
   `schemars::JsonSchema` (`src/schema.rs` holds what the hand-written
   implementations share), for a program that generates another language's
   types from them: `vet::Report` and `check::Report` with everything they
-  nest, `Initialized`, `ToolAdded`, `ToolUpdated`, `ToolRemoved`,
-  `Installed`, `vet::ErrorJson`, and the validated strings. Rules for them:
+  nest, `diff::Diff` with every edit and warning, `Initialized`,
+  `ToolAdded`, `ToolUpdated`, `ToolRemoved`, `Installed`, `vet::ErrorJson`,
+  and the validated strings. Rules for them:
   - A schema describes exactly the JSON its type serializes to, and is the
     same for `Contract::Serialize` and `Contract::Deserialize`
     (`schema_of` in `tests/library/schemas.rs` asserts it). A derive gets
@@ -503,6 +510,58 @@ refines, `Dependency` for the `dependsOn` closure of R and its refinement
 descendants, `Full` for R and those descendants); a node included for several
 reasons gets the greatest.
 
+## Diffs (`src/diff/`)
+
+`diff::Diff` is what changed between two vetted revisions of one
+specification, as typed edits, from the Decisions of the Notion page
+"Stages 1 and 2, diff and edit classification" (which win over its Phase 1
+text). The caller pairs the documents; nodes are matched by ID.
+
+- `mod.rs` — the public types. `Edit` (tag `edit`, never
+  `#[non_exhaustive]`: callers match it exhaustively) is
+  `specificationAdded`/`Removed` (only from `Diff::added`/`removed`),
+  `nodeAdded`/`Removed` (a `Node`: own fields only, as the document writes
+  them, and a `Place`), `nodeMoved` (its list differs; `from` is in the
+  base, `to` in the proposed), `childrenReordered` (one per list in both
+  documents, the order of the children in it in both), `fieldChanged` (a
+  `FieldChange`, tag `field`, named as the document names it, `$schema`
+  and `spec.name` included; an absent side is set or unset), and
+  `edgeAdded`/`Removed` (an `Edge`, tag `relation`). Edges, children,
+  criteria, and terms are always edits of their own. `Place` (tag `in`) is
+  `root`, `glossary`, `children`, `acceptanceCriteria`, or `terms`, with an
+  index: in the base for a removal and `from`, in the proposed for an
+  addition and `to`. `Warning::SuspectedIdReuse`: a node in both whose
+  title and every prose field either side gives it changed, when it has
+  one besides the title.
+- `flat.rs` — `Flat::of` reads a document into nodes with places, ordered
+  lists, and a set of edges, destructuring every node type exhaustively
+  (the node fields are `pub(crate)` for it): a new field fails to compile
+  until the diff handles it. The ID arrays are sets, exact because vetting
+  keeps them in ID order; `aliases` is a list.
+- `compute.rs` — the diff, and its fixed order (`key`): the
+  specification's edits, then each node's by `NodeId` (sections,
+  requirements, criteria, terms), each node's by kind (added or removed,
+  moved, fields in the format's order, reorders, edges by relation and
+  target). An edit and its inverse share a key, so diffing the other way
+  gives the inverse edits in the same order.
+- `apply.rs` (tests only) — replays a diff on its base, checking what each
+  edit claims of it, and `inverse`. It is the round-trip test's support,
+  never public: replay removes and detaches, reorders, then inserts by
+  increasing index, as `Diff`'s documentation tells a caller to.
+- `generate.rs` and `tests.rs` (tests only) — proptest property tests
+  (round trip, format independence, determinism, minimality, inversion)
+  over documents built from a tape of choices, so every one vets; pairs
+  are a tape with a few choices changed. A fixed seed and 1024 cases keep
+  CI reproducible (`PROPTEST_RNG_SEED`, `PROPTEST_CASES` run others), and
+  `generated_pairs_hold_every_kind_of_edit` keeps the generator honest.
+  Their validators are in `src/diff/.validators.slcr.toml`, run with the
+  `cargo-nextest-lib` tool, and left out of the package by `include`.
+
+The worked example of the design is the fixture pair
+`tests/fixtures/todo-api.spec.yaml` and `todo-api.proposed.spec.yaml`,
+whose diff is the golden `tests/fixtures/todo-api.diff.json` (nine edits),
+checked in `tests/library/diff.rs`.
+
 ## Satisfaction (`src/satisfaction.rs`)
 
 `satisfaction::evaluate(document, verdicts)` is a pure function from one
@@ -798,7 +857,8 @@ Three layers, all run by `cargo make test` (the doc examples are run by
   binary on the same files and compare bytes. Their validators are in
   `tests/library/.validators.slcr.toml`, with target `library`.
   `main.rs` holds documents, vetting in memory, rendering, querying, and
-  manifests; `projects.rs` holds projects on disk kept apart from their
+  manifests; `diff.rs` the diff of two specifications, named `diff::<test>`;
+  `projects.rs` holds projects on disk kept apart from their
   code (`app` the SLCR directory, `repo` the project root, a workspace
   store `slcr` run there shares), named `projects::<test>` in validators;
   `https.rs` is a local HTTPS server whose authority `Fetcher::trusting_only`
@@ -891,6 +951,11 @@ installed (`cargo install --locked cargo-insta cargo-nextest`).
   required property), so the feature-less `cargo-insta` stays as it was
   and this is its variant. Keep the two in step, and re-pin it with
   `slcr tools update cargo-insta-features`.
+- `tools/cargo-nextest-lib.toml` — runs one unit test of the library
+  (`cargo nextest run --lib -- --exact <test>`), for a criterion only a
+  test inside the crate can prove, such as the diff's properties, which
+  replay a diff through code that isn't public. Re-pin it with `slcr tools
+  update cargo-nextest-lib` after editing it.
 - `tools/cargo-insta.toml` — a descriptor that runs one test of an
   integration test target with `cargo insta test --check` under nextest:
   green when the test passes and its snapshots match. It never writes a
@@ -908,8 +973,10 @@ installed (`cargo install --locked cargo-insta cargo-nextest`).
   `cli` target (`version::version_prints_the_package_version`). Every CLI
   test proves at least one criterion. The spec's "Library" section is
   proven the same way by `tests/library/.validators.slcr.toml`, in the
-  `library` target (`projects::checks_never_install`). Renaming a test
-  means updating its validator, or `slcr check` fails.
+  `library` target (`projects::checks_never_install`), and, where only a
+  unit test can prove a criterion, by a validator file beside it in `src`
+  (`src/diff/.validators.slcr.toml`, tool `cargo-nextest-lib`). Renaming a
+  test means updating its validator, or `slcr check` fails.
 - When CLI behavior changes, change its requirement or criterion, its test,
   and its validator together; a new CLI test gets a validator for the
   criterion it proves, adding a criterion if none fits. IDs are never

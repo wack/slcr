@@ -455,3 +455,57 @@ requirement = "slcr/REQ-106"
 criterion = "AC-270"
 tool = "cargo-insta-features"
 with = { target = "library", test = "schemas::the_spec_document_schema_leaves_the_invariants_to_vetting", features = "schemars" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-288"
+tool = "cargo-insta"
+with = { target = "library", test = "diff::the_worked_example_is_nine_edits" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-288"
+tool = "cargo-insta"
+with = { target = "library", test = "diff::the_worked_example_diffs_the_same_from_every_format" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-294"
+tool = "cargo-insta"
+with = { target = "library", test = "diff::a_specification_absent_on_one_side_is_added_or_removed_whole" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-295"
+tool = "cargo-insta"
+with = { target = "library", test = "diff::a_node_whose_every_content_field_changed_is_suspected_of_id_reuse" }
+
+[[validator]]
+requirement = "slcr/REQ-119"
+criterion = "AC-296"
+tool = "cargo-insta"
+with = { target = "library", test = "diff::siblings_in_another_order_are_one_reorder_of_their_parent" }
+
+[[validator]]
+requirement = "slcr/REQ-106"
+criterion = "AC-266"
+tool = "cargo-insta-features"
+with = { target = "library", test = "schemas::the_diff_schema_is_snapshotted", features = "schemars" }
+
+[[validator]]
+requirement = "slcr/REQ-108"
+criterion = "AC-261"
+tool = "cargo-insta-features"
+with = { target = "library", test = "schemas::node_ids_have_the_pattern_of_their_parsers", features = "schemars" }
+
+[[validator]]
+requirement = "slcr/REQ-120"
+criterion = "AC-297"
+tool = "cargo-insta-features"
+with = { target = "library", test = "schemas::the_diff_schema_accepts_every_diff_the_library_writes", features = "schemars" }
+
+[[validator]]
+requirement = "slcr/REQ-120"
+criterion = "AC-298"
+tool = "cargo-insta-features"
+with = { target = "library", test = "schemas::the_diff_schema_rejects_wrong_documents", features = "schemars" }

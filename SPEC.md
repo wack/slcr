@@ -2324,10 +2324,57 @@ Declaring a tool sourced from a URL on a local server, updating it once the serv
 
 Declaring a tool whose source serves an invalid descriptor, and one whose path is outside the SLCR directory, each fail and leave the manifest and the store unchanged.
 
-<a id="REQ-106"></a>
-### 3.3 Describes its documents with JSON Schemas
+<a id="REQ-119"></a>
+### 3.3 Diffs two revisions of a specification
 
-When built with its `schemars` feature, the `slcr` crate MUST implement `schemars::JsonSchema` for the types of the JSON documents it reads and writes (the specification document itself and everything it holds, the `vet` and `check` reports, the results of `init` and of managing tools, the JSON of an error, and the strings they hold), and each schema MUST describe exactly the JSON its type serializes to.
+The library MUST compute what changed between two vetted revisions of a specification, the base and the proposed, as a diff: typed edits, matched by ID, in a fixed order, each fact in exactly one edit and no edit referring to another, which replayed on the base give the proposed document. Computing it MUST be synchronous and pure and MUST NOT fail, and a diff MUST NOT be made any other way than by diffing documents, so that holding one proves it describes its two documents.
+
+*Rationale:* A program that turns a change to a specification into work starts from what changed, and what an edit obliges depends on the field and the node it touches. A line diff compares serializations instead: it shows a moved requirement as one removed and one added, and a change of format as a change of every line. The `slcr diff` command will write what the library computes.
+
+*Depends on:* [Reads and writes documents](#REQ-086)
+
+*Acceptance criteria:*
+
+<a id="AC-288"></a>**Reproduces the worked example**
+
+The canon example and its revision `todo-api.proposed.spec.yaml`, which adds a DELETE requirement with a criterion, makes the authentication requirement refine it and moves it into the Authentication section, rewords the GET requirement, and caps titles in the table requirement, its criterion, and the term, diff to nine edits, which serialize as the golden `todo-api.diff.json`, whichever format the base is read from.
+
+<a id="AC-289"></a>**Replays to the proposed document**
+
+For generated pairs of specifications, whose diffs between them hold every kind of edit and warning, replaying the diff on the base, as the diff's documentation describes, gives the proposed document, equal in memory and byte for byte in each format; replaying the diff of a specification absent on one side adds or removes it whole.
+
+<a id="AC-290"></a>**Diffs one graph in any format to nothing**
+
+A generated specification written as TOML, YAML, and JSON and read back diffs to no edits and no warnings between any two of them.
+
+<a id="AC-291"></a>**Gives the same diff every time**
+
+Diffing a generated pair twice gives the same diff, which serializes as the same JSON.
+
+<a id="AC-292"></a>**Has no edit that changes nothing**
+
+In the diff of a generated pair, no field edit has equal values before and after, no move leaves a node in its list, no reorder keeps its order, and no edit is repeated; a document diffs to nothing against itself.
+
+<a id="AC-293"></a>**Inverts in the other direction**
+
+Diffing a generated pair the other way gives the inverse of each edit, in the same order, and the same warnings, and the diff that removes a specification is the inverse of the one that adds it.
+
+<a id="AC-294"></a>**Adds or removes an absent specification whole**
+
+The diff that adds the canon example adds the specification, each of its eighteen nodes with its own fields only, at its place, and each of its ten edges, and the one that removes it removes them; a new, empty specification is added with its root section and its glossary.
+
+<a id="AC-295"></a>**Warns of a reused ID**
+
+A requirement whose title and body both changed is reported as a suspected reuse of its ID, and one whose title alone changed is not.
+
+<a id="AC-296"></a>**Reorders only what both lists hold**
+
+A section inserted before its siblings is one added node and reorders nothing, and two swapped siblings are one reorder of their parent's list, with its order before and after.
+
+<a id="REQ-106"></a>
+### 3.4 Describes its documents with JSON Schemas
+
+When built with its `schemars` feature, the `slcr` crate MUST implement `schemars::JsonSchema` for the types of the JSON documents it reads and writes (the specification document itself and everything it holds, the `vet` and `check` reports, the results of `init` and of managing tools, the JSON of an error, the diff of two specifications, and the strings they hold), and each schema MUST describe exactly the JSON its type serializes to.
 
 *Rationale:* A desktop application written partly in Rust and partly in another language passes these documents between the two, and generates the other language's types from the Rust ones, so that a change to a document can't leave the two disagreeing.
 
@@ -2338,16 +2385,17 @@ All of the following must hold:
 - [Writes the results of init and tools as JSON](#REQ-109)
 - [Writes any error as one JSON shape](#REQ-110)
 - [Is off by default](#REQ-111)
+- [Describes a diff](#REQ-120)
 
 *Acceptance criteria:*
 
 <a id="AC-266"></a>**Keeps each schema in a committed snapshot**
 
-The schemas of the specification document, of the `vet` and `check` reports, of an error, of the results of `init` and of managing tools, and of each validated string are committed as snapshots, so that a change to one fails its test until the new schema is reviewed and accepted.
+The schemas of the specification document, of the `vet` and `check` reports, of a diff, of an error, of the results of `init` and of managing tools, and of each validated string are committed as snapshots, so that a change to one fails its test until the new schema is reviewed and accepted.
 
 <a id="AC-267"></a>**Has a schema for every type of the documents**
 
-Each type of the specification document (its metadata and format version, its sections, requirements, acceptance criteria, glossary, and terms, and what a section contains), of the `check` report, the `vet` report, the invariants, warnings, and relations of a specification, and the problems of a project generates a root schema with a name of its own, and the schema of an invariant or a problem, which a document writes more beside, rejects a field it doesn't name.
+Each type of the specification document (its metadata and format version, its sections, requirements, acceptance criteria, glossary, and terms, and what a section contains), of the `check` report, the `vet` report, the invariants, warnings, and relations of a specification, the problems of a project, and a diff (its edits, the specification they add or remove, nodes and their IDs, places, lists, field changes, edges, and warnings) generates a root schema with a name of its own, and the schema of an invariant or a problem, which a document writes more beside, rejects a field it doesn't name.
 
 <a id="AC-268"></a>**Accepts every specification the library writes**
 
@@ -2362,7 +2410,7 @@ A specification with a node that has no `kind` or the wrong one, an optional fie
 A specification with a dangling reference, a cycle, a requirement that is refined but has no `refinement`, or a `refinement` that nothing refines validates against the schema, which describes the grammar of a document and can't relate one node to another, and vetting reports each of them.
 
 <a id="REQ-107"></a>
-#### 3.3.1 Describes the vet and check reports
+#### 3.4.1 Describes the vet and check reports
 
 The schemas of the `vet` and `check` reports MUST accept every document `slcr vet --format json` and `slcr check --format json` write, with every kind of finding, problem, and outcome they hold, and MUST reject a document with a field they don't name, a value of the wrong type, or a `code` they don't know.
 
@@ -2383,9 +2431,9 @@ Every document the CLI's snapshot tests hold for `slcr check --format json`, one
 A `vet` or `check` document with an unknown field added to any object, any value replaced by an array or an object, a required field removed, or a `code`, status, or outcome the schema doesn't know, is rejected.
 
 <a id="REQ-108"></a>
-#### 3.3.2 Describes each validated string by its grammar
+#### 3.4.2 Describes each validated string by its grammar
 
-The schema of each validated string, a specification name, a tool key, a title, Markdown prose, a pin, a descriptor version, and the ID of a requirement, an acceptance criterion, a section, or a term, an ID that a `dependsOn` names, and a qualified requirement ID, MUST be a string with a pattern that accepts exactly the strings its parser reads, or, where no pattern says it exactly, one that rejects nothing the parser accepts and says what else it accepts.
+The schema of each validated string, a specification name, a tool key, a title, Markdown prose, a pin, a descriptor version, and the ID of a requirement, an acceptance criterion, a section, or a term, an ID that a `dependsOn` names, the ID of a node of any kind, which a diff writes, and a qualified requirement ID, MUST be a string with a pattern that accepts exactly the strings its parser reads, or, where no pattern says it exactly, one that rejects nothing the parser accepts and says what else it accepts.
 
 *Rationale:* A schema that described only a string's type would lose the grammar, and the program that generates types from it would accept what `slcr` rejects.
 
@@ -2393,10 +2441,10 @@ The schema of each validated string, a specification name, a tool key, a title, 
 
 <a id="AC-261"></a>**Has the pattern its parser enforces**
 
-For samples of each of these strings that are valid, malformed, in another spelling, or at the edge of a limit, the pattern accepts a string if and only if the parser reads it, except a version number of 20 digits above the largest `u64`, which the schema says the pattern accepts and the parser rejects.
+For samples of each of these strings that are valid, malformed, in another spelling, or at the edge of a limit, the pattern accepts a string if and only if the parser reads it (for a node's ID, the parser of any kind of ID), except a version number of 20 digits above the largest `u64`, which the schema says the pattern accepts and the parser rejects.
 
 <a id="REQ-109"></a>
-#### 3.3.3 Writes the results of init and tools as JSON
+#### 3.4.3 Writes the results of init and tools as JSON
 
 The results the library returns for creating a project, and for declaring, updating, removing, and installing tools, MUST serialize as JSON objects with camelCase keys, naming the manifest or specification as the path its status line shows and the other fields that line names, and MUST each have a schema that describes them.
 
@@ -2413,7 +2461,7 @@ Creating a project serializes with the `spec`, its `name`, and `createdManifest`
 Declaring a tool twice, updating it to a newer version, re-pinning it, updating it again, and removing it serialize with their `change` and `version`s, and installing into a store that holds the descriptor, one that lacks it, and for a source that serves other bytes serializes with each tool's descriptor status; each validates against its schema.
 
 <a id="REQ-110"></a>
-#### 3.3.4 Writes any error as one JSON shape
+#### 3.4.4 Writes any error as one JSON shape
 
 The library MUST let a program write any error it returns as the JSON object `slcr vet --format json` writes for an error, with its `message`, `causes`, `help`, and `labels`, and MUST give that object a schema.
 
@@ -2426,7 +2474,7 @@ The library MUST let a program write any error it returns as the JSON object `sl
 The JSON of the error of reading a malformed file is the `error` that `slcr vet --format json` writes for that file, and a project error, an error report, a slice error, and a query error each write their message and help, and validate against the schema.
 
 <a id="REQ-111"></a>
-#### 3.3.5 Is off by default
+#### 3.4.5 Is off by default
 
 The `schemars` feature MUST NOT be enabled by default, and `schemars` MUST be an optional dependency of the `slcr` package, so that the `slcr` binary, and a program that uses the library without the feature, build without it.
 
@@ -2435,6 +2483,23 @@ The `schemars` feature MUST NOT be enabled by default, and `schemars` MUST be an
 <a id="AC-265"></a>**Is optional and off**
 
 `Cargo.toml` declares `schemars` as an optional dependency of the package, a feature of that name enables it and nothing else does, and the workspace declares no dependency on it.
+
+<a id="REQ-120"></a>
+#### 3.4.6 Describes a diff
+
+The schema of a diff MUST accept every diff the library computes, with every kind of edit, field, place, list, relation, node, and warning, and MUST reject a diff with a field it doesn't name or a value of the wrong type.
+
+*Depends on:* [Diffs two revisions of a specification](#REQ-119)
+
+*Acceptance criteria:*
+
+<a id="AC-297"></a>**Accepts every diff the library computes**
+
+The worked example's diff, a diff of two revisions that holds every kind of edit, field, place, list, relation, node, and warning, each the other way too, the diffs that add and remove the canon example, the diff that adds a new specification, and an empty diff validate against the schema of a diff.
+
+<a id="AC-298"></a>**Rejects every other diff**
+
+Each of those diffs with an unknown field added to any object, or any value replaced by an array or an object, is rejected.
 
 <a id="SEC-002"></a>
 ## 4. Glossary

@@ -1,0 +1,29 @@
+# Runs one unit test of a Rust package's library with cargo-nextest: for a
+# property that only a test inside the crate can check, such as the
+# diff's, which replay a diff through code that isn't public. The
+# validator is green when the test passes.
+formatVersion = "1"
+name = "cargo-nextest-lib"
+version = "1.0.0"
+
+[validator.schema]
+type = "object"
+required = ["test"]
+additionalProperties = false
+
+[validator.schema.properties.test]
+type = "string"
+minLength = 1
+description = "The test's full path within the library, such as `diff::tests::no_edit_changes_nothing`. It must match exactly one test."
+
+[invoke]
+# `--lib` runs the library's own tests alone. Libtest passes when its
+# filter matches nothing, so `--exact` and `NEXTEST_NO_TESTS` make a test
+# name that matches no test red. A red validator's report ends with the
+# last lines of its output, so `RUST_BACKTRACE` is off.
+argv = ["cargo", "nextest", "run", "--locked", "--lib", "--", "--exact", "{with.test}"]
+cwd = { nearest = "Cargo.toml" }
+env = { NEXTEST_NO_TESTS = "fail", RUST_BACKTRACE = "0" }
+
+[results]
+pass = [0]
