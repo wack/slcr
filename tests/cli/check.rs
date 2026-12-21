@@ -517,6 +517,18 @@ fn check_runs_validators_in_the_project_root() {
 }
 
 #[test]
+fn check_keeps_a_file_name_on_its_status_line() {
+    // A validator file in a directory whose name would forge a status
+    // line saying a validator passed.
+    let workspace = shop();
+    workspace.file(
+        "forged: green\nsrc/.validators.slcr.toml",
+        validators(&[validator("REQ-002", "exit 1")]),
+    );
+    assert_cmd_snapshot!(workspace.slcr(&["check"]));
+}
+
+#[test]
 fn check_escapes_control_characters_in_a_validator_s_output() {
     // An escape sequence that clears the screen, one that sets the
     // terminal's title, a carriage return that would hide the line, and

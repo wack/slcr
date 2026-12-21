@@ -51,10 +51,9 @@ impl std::error::Error for InvalidQuery {}
 impl Diagnostic for InvalidQuery {
     fn help<'a>(&'a self) -> Option<Box<dyn Display + 'a>> {
         match self.error {
-            // On a line of its own, so that the URL isn't wrapped.
-            Error::Unsupported { .. } => Some(Box::new(format!(
-                "queries use a read-only subset of GQL, specified at\n{PROFILE}"
-            ))),
+            // Short, so that the URL isn't wrapped: a diagnostic's help is
+            // written on one line, with any line break in it escaped.
+            Error::Unsupported { .. } => Some(Box::new(format!("see {PROFILE}"))),
             _ => None,
         }
     }
@@ -111,8 +110,7 @@ mod tests {
    · ────┬───
    ·     ╰── not supported
    ╰────
-  help: queries use a read-only subset of GQL, specified at
-        {PROFILE}
+  help: see {PROFILE}
 "
             )
         );

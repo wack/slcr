@@ -20,5 +20,4 @@ Error:   × `OPTIONAL` is outside the SLCR query profile
    · ────┬───
    ·     ╰── not supported
    ╰────
-  help: queries use a read-only subset of GQL, specified at
-        https://github.com/wack/slcr/blob/trunk/crates/gql/PROFILE.md
+  help: see https://github.com/wack/slcr/blob/trunk/crates/gql/PROFILE.md

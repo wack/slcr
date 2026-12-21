@@ -6,7 +6,7 @@ use tracing_subscriber::field::MakeExt;
 use tracing_subscriber::fmt::format::{Writer, debug_fn};
 use tracing_subscriber::{filter::LevelFilter, fmt::time::ChronoLocal};
 
-use super::escape::for_terminal;
+use super::escape::one_line;
 
 static LOGGER_READY: Once = Once::new();
 
@@ -47,11 +47,11 @@ pub(super) fn setup_logger(level: LevelFilter, ansi: bool) {
 }
 
 /// Write one field of a log line: the message as it is, and any other
-/// field as `name=value`, each escaped as `Terminal` escapes text, since a
-/// field can hold text from a file, such as a path.
+/// field as `name=value`, each escaped on one line, since a field can hold
+/// text from a file, such as a path, and a log line is one line.
 fn write_field(writer: &mut Writer<'_>, field: &Field, value: &dyn Debug) -> fmt::Result {
     let value = format!("{value:?}");
-    let value = for_terminal(&value);
+    let value = one_line(&value);
     match field.name() {
         "message" => write!(writer, "{value}"),
         name => write!(writer, "{name}={value}"),
@@ -94,9 +94,12 @@ mod tests {
             .with_writer(move || writer.clone())
             .finish();
         tracing::subscriber::with_default(subscriber, || {
-            tracing::warn!(path = %"a\u{1b}[2J\rb\u{202e}c", "read\u{7} it");
+            tracing::warn!(path = %"a\u{1b}[2J\rb\u{202e}c\n WARN forged", "read\u{7} it");
         });
         let line = String::from_utf8(buffer.0.lock().unwrap().clone()).unwrap();
-        assert_eq!(line, " WARN read\\u{7} it path=a\\u{1b}[2J\\rb\\u{202e}c\n");
+        assert_eq!(
+            line,
+            " WARN read\\u{7} it path=a\\u{1b}[2J\\rb\\u{202e}c\\n WARN forged\n"
+        );
     }
 }

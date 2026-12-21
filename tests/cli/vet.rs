@@ -2,8 +2,8 @@
 //! given, or else the project.
 
 use super::{
-    NEXTEST_DESCRIPTOR, TODO_API_JSON, TODO_API_TOML, TODO_API_YAML, Workspace, pin, stored,
-    with_raw_control_characters, with_violation, with_warning,
+    FORGED, NEXTEST_DESCRIPTOR, TODO_API_JSON, TODO_API_TOML, TODO_API_YAML, Workspace, pin,
+    stored, with_raw_control_characters, with_violation, with_warning,
 };
 
 /// A workspace holding one file of each kind `vet` tells apart.
@@ -648,6 +648,13 @@ fn vet_takes_the_directories_only_in_project_mode() {
         "slcr_dir_with_a_file",
         workspace.slcr(&["vet", "app/SPEC.slcr.yml", "--slcr-dir", "app"])
     );
+}
+
+#[test]
+fn vet_keeps_a_file_name_on_its_status_line() {
+    let workspace = Workspace::new();
+    workspace.file(FORGED, TODO_API_TOML);
+    assert_cmd_snapshot!(workspace.slcr(&["vet", FORGED]));
 }
 
 #[test]

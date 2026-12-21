@@ -96,7 +96,7 @@ impl Diff {
             }
             OutputFormat::Json => {
                 let document = serde_json::to_string_pretty(&diff).into_diagnostic()?;
-                self.terminal.write_document_line(&document)
+                self.terminal.write_json_line(&document)
             }
         }
     }

@@ -16,7 +16,7 @@ exit_code: 0
 cargo-nextest 1.0.0
 name:    cargo-nextest
 source:  tools/cargo-nextest.toml
-pin:     blake3:b3ca9902bddeac504cc8ace320284999f46e3aa8571433b404a91101e140d141
+pin:     blake3:929b2893897163d797aa326e6de42e17d37abe084039f038a78161ff5365cf23
 argv:    ["cargo", "nextest", "run", "--no-fail-fast", "--no-tests=fail", "-E", "test(={with.test})"]
 cwd:     nearest Cargo.toml
 env:     none
@@ -28,7 +28,7 @@ Each validator's `with` must satisfy this schema:
   "additionalProperties": false,
   "properties": {
     "test": {
-      "description": "Fully \u{202e}qualified\u{9b} test name.",
+      "description": "Fully \u001b[2J\u{202e}qualified\u0007\u{9b} test name.",
       "minLength": 1,
       "type": "string"
     }

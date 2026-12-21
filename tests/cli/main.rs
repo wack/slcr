@@ -110,6 +110,10 @@ fn with_raw_control_characters() -> String {
     TODO_API_TOML.replace(title, "title = \"GET reads\u{1b}[2J an\u{202e} item\"")
 }
 
+/// A specification's file name with a line break in it, which would forge
+/// a status line saying another file is fine if it weren't escaped.
+const FORGED: &str = "forged.slcr.toml: ok\ntrusted.slcr.toml";
+
 /// The workspace's `XDG_DATA_HOME`, which `slcr` reads on Linux.
 const DATA_HOME: &str = ".data";
 

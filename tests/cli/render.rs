@@ -6,7 +6,7 @@
 //! these tests pin what the command reports and which files it writes.
 
 use super::{
-    TODO_API_HTML, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, body,
+    FORGED, TODO_API_HTML, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, body,
     with_control_characters, with_violation, with_warning,
 };
 
@@ -429,6 +429,16 @@ fn render_lists_the_built_in_themes() {
     let workspace = Workspace::new();
     assert_cmd_snapshot!(workspace.slcr(&["render", "--list-themes"]));
     assert!(workspace.files().is_empty());
+}
+
+#[test]
+fn render_keeps_a_file_name_on_its_status_line() {
+    let workspace = Workspace::new();
+    workspace.file(FORGED, TODO_API_TOML);
+    assert_cmd_snapshot!(workspace.slcr(&["render", FORGED]));
+    let output = "forged.slcr.toml: ok\ntrusted.md";
+    assert_eq!(workspace.files(), [output, FORGED]);
+    assert_eq!(workspace.read(output), TODO_API_MD);
 }
 
 #[test]

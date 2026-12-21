@@ -1082,15 +1082,19 @@ fn tools_install_escapes_control_characters_in_a_source() {
     assert_cmd_snapshot!(workspace.slcr(&["tools", "install"]));
 }
 
-/// The cargo-nextest descriptor, whose `test` property is described with a
-/// right-to-left override and a C1 control character, which JSON leaves as
-/// they are.
+/// The description [described] gives the cargo-nextest descriptor's `test`
+/// property: an escape sequence that clears the screen, a right-to-left
+/// override, a bell, and a C1 control character.
+const DESCRIPTION: &str = "Fully \u{1b}[2J\u{202e}qualified\u{7}\u{9b} test name.";
+
+/// The cargo-nextest descriptor, with its `test` property described as
+/// [DESCRIPTION].
 fn described() -> String {
     let description = "description = \"Fully qualified test name.\"";
     assert!(NEXTEST_DESCRIPTOR.contains(description));
     NEXTEST_DESCRIPTOR.replace(
         description,
-        r#"description = "Fully \u202Equalified\u009B test name.""#,
+        r#"description = "Fully \u001B[2J\u202Equalified\u0007\u009B test name.""#,
     )
 }
 
@@ -1106,13 +1110,20 @@ fn tools_show_escapes_control_characters_in_a_descriptor() {
             .success()
     );
     assert_cmd_snapshot!(workspace.slcr(&["tools", "show", "cargo-nextest"]));
-    // Piped, the JSON document holds them exactly.
+    // Piped, the JSON document holds them exactly: the escape character
+    // and the bell as JSON requires, `\u001b` and `\u0007`, and the
+    // right-to-left override and the C1 character as they are.
     let args = ["tools", "show", "cargo-nextest", "--format", "json"];
     let output = workspace.slcr(&args).output().unwrap();
     assert!(output.status.success());
     let document = String::from_utf8(output.stdout).unwrap();
     assert!(
-        document.contains("Fully \u{202e}qualified\u{9b} test name."),
+        document.contains("\"Fully \\u001b[2J\u{202e}qualified\\u0007\u{9b} test name.\""),
         "{document}"
+    );
+    let shown: serde_json::Value = serde_json::from_str(&document).unwrap();
+    assert_eq!(
+        shown["schema"]["properties"]["test"]["description"],
+        DESCRIPTION
     );
 }

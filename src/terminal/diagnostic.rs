@@ -6,15 +6,18 @@
 //! carriage return before a line break. Escaping what it renders would
 //! escape its own colors too, so [Escaped] escapes a diagnostic's parts
 //! instead, before it is rendered: it is a copy of the diagnostic with
-//! each part escaped as [for_terminal] escapes text, and its labels moved
-//! to where their text is in the escaped source. A diagnostic with nothing
-//! to escape renders exactly as it did.
+//! its message, help, code, URL, labels, causes, related diagnostics, and
+//! the source's name each escaped on one line ([one_line]), so that a line
+//! break from a file in them can't forge a line, and the source it quotes
+//! escaped keeping its own line breaks and tabs, with its labels moved to
+//! where their text is in the escaped source. A diagnostic with nothing to
+//! escape renders exactly as it did.
 
 use std::fmt::{self, Display};
 
 use miette::{Diagnostic, LabeledSpan, NamedSource, Severity, SourceCode, SourceSpan};
 
-use super::escape::{Offsets, escape_source, for_terminal};
+use super::escape::{Offsets, escape_source, one_line};
 
 /// A copy of a diagnostic, with everything miette would write of it
 /// escaped.
@@ -125,7 +128,7 @@ impl Source {
         let text = std::str::from_utf8(contents.data()).ok()?;
         let (text, offsets) = escape_source(text);
         let code = match contents.name() {
-            Some(name) => Code::Named(NamedSource::new(for_terminal(name), text)),
+            Some(name) => Code::Named(NamedSource::new(one_line(name), text)),
             None => Code::Anonymous(text),
         };
         Some(Self { code, offsets })
@@ -136,7 +139,7 @@ impl Source {
     fn label(&self, label: &LabeledSpan) -> LabeledSpan {
         let start = self.offsets.offset(label.offset());
         let end = self.offsets.offset(label.offset() + label.len());
-        let text = label.label().map(|text| for_terminal(text).into_owned());
+        let text = label.label().map(|text| one_line(text).into_owned());
         let span = SourceSpan::from(start..end);
         if label.primary() {
             LabeledSpan::new_primary_with_span(text, span)
@@ -146,9 +149,9 @@ impl Source {
     }
 }
 
-/// `text`, as written for a terminal.
+/// `text`, as written for a terminal, on one line.
 fn escaped(text: &dyn Display) -> String {
-    for_terminal(&text.to_string()).into_owned()
+    one_line(&text.to_string()).into_owned()
 }
 
 impl Display for Escaped {

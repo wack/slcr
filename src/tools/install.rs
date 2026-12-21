@@ -303,17 +303,23 @@ impl schemars::JsonSchema for Installed {
     }
 }
 
-impl Display for Installed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Installed {
+    /// What `slcr tools install` reports, a line at a time: each tool's
+    /// status, or that the manifest declares none.
+    pub(crate) fn lines(&self) -> Vec<String> {
         if self.tools.is_empty() {
-            return write!(
-                f,
+            return vec![format!(
                 "{} declares no tools, so there is nothing to install",
                 self.manifest.display()
-            );
+            )];
         }
-        let lines: Vec<String> = self.tools.iter().map(ToString::to_string).collect();
-        f.write_str(&lines.join("\n"))
+        self.tools.iter().map(ToString::to_string).collect()
+    }
+}
+
+impl Display for Installed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.lines().join("\n"))
     }
 }
 

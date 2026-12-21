@@ -137,7 +137,7 @@ impl Query {
         match format {
             OutputFormat::Table => self.terminal.write_stdout(&format::table(&rows)),
             OutputFormat::Tsv => self.terminal.write_document(&format::tsv(&rows)),
-            OutputFormat::Json => self.terminal.write_document(&rows.to_json()),
+            OutputFormat::Json => self.terminal.write_json(&rows.to_json()),
         }
     }
 }

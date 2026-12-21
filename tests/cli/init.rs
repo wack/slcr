@@ -2,7 +2,7 @@
 
 use insta::assert_snapshot;
 
-use super::Workspace;
+use super::{FORGED, Workspace};
 
 /// A manifest that `init` must leave as it is.
 const MANIFEST: &str =
@@ -248,6 +248,13 @@ fn init_refuses_a_missing_slcr_directory() {
     let workspace = Workspace::new();
     assert_cmd_snapshot!(workspace.slcr(&["init", "--slcr-dir", "missing"]));
     assert!(workspace.files().is_empty(), "{:?}", workspace.files());
+}
+
+#[test]
+fn init_keeps_a_file_name_on_its_status_line() {
+    let workspace = Workspace::new();
+    assert_cmd_snapshot!(workspace.slcr(&["init", FORGED, "--name", "trusted"]));
+    assert_eq!(workspace.files(), ["SLCR.toml", FORGED]);
 }
 
 #[test]

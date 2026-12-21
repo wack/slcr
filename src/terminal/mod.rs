@@ -1,20 +1,28 @@
 //! Everything `slcr` writes for people, and everything it writes to stdout.
 //!
-//! Text from a file can hold control characters and bidirectional
-//! formatting characters, which a terminal acts on, so `Terminal` escapes
-//! them (`escape`) at the boundary, whatever the command:
+//! Text from a file can hold control characters, bidirectional formatting
+//! characters, and invisible characters that break or hide text, which a
+//! terminal acts on or a reader is misled by, so `Terminal` escapes them
+//! (`escape`) at the boundary, whatever the command:
 //!
-//! - What is written for a person to read, [Terminal::write_stdout] and
-//!   [Terminal::write_stdout_line] on stdout and every diagnostic on
-//!   stderr, is always escaped, wherever it goes.
-//! - A document, such as JSON, TSV, Markdown, or HTML, written with
+//! - What is written for a person to read is always escaped, wherever it
+//!   goes. [Terminal::write_stdout_line] writes one line, so a line break
+//!   or tab in it is escaped too: a path with a line break in its name
+//!   can't forge a second status line. [Terminal::write_stdout] writes a
+//!   block of lines laid out by slcr, keeping its line breaks and tabs, so
+//!   the values in it must be escaped on one line already (`OneLine`).
+//! - A diagnostic's every part is escaped on one line ([Escaped]), but the
+//!   source it quotes, whose line breaks are its own.
+//! - A document, such as TSV, Markdown, or HTML, written with
 //!   [Terminal::write_document], is written exactly as it is when stdout is
 //!   not a terminal, so that pipes, redirects, and golden files get its
-//!   bytes, and escaped when it is, since a person reads it there.
-//! - Log lines, which go to stderr, are escaped too (`logging`).
+//!   bytes, and escaped as a block when it is, since a person reads it
+//!   there. JSON, written with [Terminal::write_json], is escaped there
+//!   with JSON's own escapes, so it is still JSON with the same value.
+//! - Log lines, which go to stderr, escape each field on one line too
+//!   (`logging`).
 //!
-//! Only line breaks and tabs, the layout of what is written, are left as
-//! they are, and `slcr`'s own colors, which are added after escaping.
+//! `slcr`'s own colors are added after escaping, and so are kept.
 
 use std::fmt;
 
@@ -27,8 +35,8 @@ use crate::Cli;
 
 use dest::TermDestination;
 use diagnostic::Escaped;
-pub(crate) use escape::escape;
-use escape::for_terminal;
+pub(crate) use escape::{OneLine, escape};
+use escape::{for_terminal, json_for_terminal, one_line};
 
 mod dest;
 mod diagnostic;
@@ -89,24 +97,25 @@ impl Terminal {
         term.write_line("").into_diagnostic()
     }
 
-    /// Write `text`, which is for a person to read, to stdout, adding no
-    /// newline. Control and bidirectional formatting characters are always
-    /// escaped, but line breaks and tabs.
+    /// Write `text`, a block of lines for a person to read that slcr laid
+    /// out, to stdout, adding no newline. Every character a terminal could
+    /// act on is escaped, but line breaks and tabs, which are the block's
+    /// own: a value from a file in it must already be escaped on one line,
+    /// as `OneLine` writes it.
     pub fn write_stdout(&self, text: &str) -> Result<()> {
         self.stdout.write_str(&for_terminal(text)).into_diagnostic()
     }
 
-    /// Write a single line for a person to read to stdout, escaped as
-    /// [Terminal::write_stdout] escapes it.
+    /// Write `line`, one line for a person to read, and a newline to
+    /// stdout. Every character a terminal could act on is escaped, line
+    /// breaks and tabs included, so whatever it holds stays on one line.
     pub fn write_stdout_line(&self, line: &str) -> Result<()> {
-        self.stdout
-            .write_line(&for_terminal(line))
-            .into_diagnostic()
+        self.stdout.write_line(&one_line(line)).into_diagnostic()
     }
 
-    /// Write `document`, such as JSON, TSV, Markdown, or HTML, to stdout,
-    /// adding no newline: exactly as it is, unless stdout is a terminal,
-    /// where it is escaped as [Terminal::write_stdout] escapes text.
+    /// Write `document`, such as TSV, Markdown, or HTML, to stdout, adding
+    /// no newline: exactly as it is, unless stdout is a terminal, where it
+    /// is escaped as [Terminal::write_stdout] escapes a block.
     pub fn write_document(&self, document: &str) -> Result<()> {
         let document = if self.stdout.is_terminal() {
             for_terminal(document)
@@ -116,10 +125,23 @@ impl Terminal {
         self.stdout.write_str(&document).into_diagnostic()
     }
 
-    /// Write `document` and a newline to stdout, as
-    /// [Terminal::write_document] writes it.
-    pub fn write_document_line(&self, document: &str) -> Result<()> {
-        self.write_document(document)?;
+    /// Write `document`, JSON as `serde_json` writes it, to stdout, adding
+    /// no newline: exactly as it is, unless stdout is a terminal, where
+    /// each character a terminal could act on is written as JSON's own
+    /// escape, so that it is still JSON, with the same value.
+    pub fn write_json(&self, document: &str) -> Result<()> {
+        let document = if self.stdout.is_terminal() {
+            json_for_terminal(document)
+        } else {
+            document.into()
+        };
+        self.stdout.write_str(&document).into_diagnostic()
+    }
+
+    /// Write `document` and a newline to stdout, as [Terminal::write_json]
+    /// writes it.
+    pub fn write_json_line(&self, document: &str) -> Result<()> {
+        self.write_json(document)?;
         self.stdout.write_str("\n").into_diagnostic()
     }
 
@@ -307,6 +329,33 @@ Error:
     }
 
     #[test]
+    fn a_diagnostic_never_breaks_a_line_it_was_given() {
+        let forged = "\nforged: ok\t\u{2028}";
+        let label = LabeledSpan::at(4..9, format!("label{forged}"));
+        let diagnostic = miette!(
+            labels = vec![label],
+            help = format!("help{forged}"),
+            "message{forged}"
+        )
+        .with_source_code(NamedSource::new(
+            format!("name{forged}"),
+            "key\nvalue\n".to_owned(),
+        ));
+        assert_eq!(
+            without_links(diagnostic.as_ref()),
+            r#"  × message\nforged: ok\t\u{2028}
+   ╭─[name\nforged: ok\t\u{2028}:2:1]
+ 1 │ key
+ 2 │ value
+   · ──┬──
+   ·   ╰── label\nforged: ok\t\u{2028}
+   ╰────
+  help: help\nforged: ok\t\u{2028}
+"#
+        );
+    }
+
+    #[test]
     fn escaping_changes_nothing_else() {
         let clean = hostile("clean");
         let mut original = String::new();
@@ -323,8 +372,8 @@ Error:
             rendered
         };
         assert_eq!(colored(&Escaped::new(&clean)), colored(&clean));
-        let crlf = LabeledSpan::at(10..13, "label");
-        let windows = miette!(labels = vec![crlf], "a\tb").with_source_code("one\r\ntwo\r\nthree");
+        let crlf = LabeledSpan::at(11..14, "label");
+        let windows = miette!(labels = vec![crlf], "a b").with_source_code("one\r\n\ttwo\r\nthree");
         let mut original = String::new();
         report_handler(false)
             .with_width(80)
@@ -336,14 +385,20 @@ Error:
     #[test]
     fn documents_are_escaped_only_on_a_terminal() {
         let document = "# Title \u{1b}[2J\u{202e}\n\tbody\n";
+        let json = "{\n  \"a\": \"\u{1b}[2J\u{202e}\u{2028}\"\n}";
         let (piped, captured) = Terminal::captured(false);
         piped.write_document(document).unwrap();
-        piped.write_document_line("{}").unwrap();
-        assert_eq!(captured.stdout(), format!("{document}{{}}\n"));
+        piped.write_json_line(json).unwrap();
+        assert_eq!(captured.stdout(), format!("{document}{json}\n"));
 
         let (terminal, captured) = Terminal::captured(true);
         terminal.write_document(document).unwrap();
-        assert_eq!(captured.stdout(), "# Title \\u{1b}[2J\\u{202e}\n\tbody\n");
+        terminal.write_json_line(json).unwrap();
+        assert_eq!(
+            captured.stdout(),
+            "# Title \\u{1b}[2J\\u{202e}\n\tbody\n\
+             {\n  \"a\": \"\\u001b[2J\\u202e\\u2028\"\n}\n"
+        );
     }
 
     #[test]
@@ -351,12 +406,15 @@ Error:
         for is_terminal in [false, true] {
             let (terminal, captured) = Terminal::captured(is_terminal);
             terminal.write_stdout("a\u{1b}[31m\tb\n").unwrap();
-            terminal.write_stdout_line("c\r\u{202e}").unwrap();
+            terminal.write_stdout_line("c\r\u{202e}\nd: ok\t").unwrap();
             terminal
-                .write_diagnostic_with(miette!("d\u{1b}").as_ref(), "e\u{7}\n")
+                .write_diagnostic_with(miette!("e\u{1b}\nf: ok").as_ref(), "g\u{7}\n")
                 .unwrap();
-            assert_eq!(captured.stdout(), "a\\u{1b}[31m\tb\nc\\r\\u{202e}\n");
-            assert_eq!(captured.stderr(), "  × d\\u{1b}\ne\\u{7}\n\n");
+            assert_eq!(
+                captured.stdout(),
+                "a\\u{1b}[31m\tb\nc\\r\\u{202e}\\nd: ok\\t\n"
+            );
+            assert_eq!(captured.stderr(), "  × e\\u{1b}\\nf: ok\ng\\u{7}\n\n");
         }
     }
 }

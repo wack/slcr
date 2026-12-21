@@ -197,9 +197,19 @@ impl Display for ParseError {
         )?;
         // Without a location to label, the message belongs in the headline.
         if self.span.is_none() {
-            write!(f, ": {}", self.message)?;
+            write!(f, ": {}", self.shown())?;
         }
         Ok(())
+    }
+}
+
+impl ParseError {
+    /// The message, on one line, as a diagnostic shows it: a deserializer
+    /// can lay its message out on several lines (TOML's says what it
+    /// expected on a line of its own), and a diagnostic escapes a line
+    /// break, so the lines are joined with `; ` instead.
+    fn shown(&self) -> String {
+        self.message.lines().collect::<Vec<_>>().join("; ")
     }
 }
 
@@ -226,7 +236,7 @@ impl Diagnostic for ParseError {
 
     fn labels(&self) -> Option<Box<dyn Iterator<Item = LabeledSpan> + '_>> {
         let span = self.span?;
-        let label = LabeledSpan::new_with_span(Some(self.message.clone()), span);
+        let label = LabeledSpan::new_with_span(Some(self.shown()), span);
         Some(Box::new(iter::once(label)))
     }
 }
