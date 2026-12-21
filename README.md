@@ -210,6 +210,12 @@ SPEC.html: rendered todo-api
 Run `slcr <command> --help` for flags. `vet`, `check`, `query`, and `diff`
 can emit JSON for scripts and agents.
 
+A spec, like any file a project holds, can come from anyone, so `slcr` never
+gives a terminal the control or bidirectional formatting characters in its
+text: tables, status lines, diagnostics, and logs write them as escapes such
+as `\u{1b}`. JSON, TSV, Markdown, and HTML written to stdout are exact when
+piped or redirected, and escaped only on a terminal.
+
 ### Querying a spec
 
 `slcr query` takes read-only GQL. Node labels are `Section`, `Requirement`,

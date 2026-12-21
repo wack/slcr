@@ -340,7 +340,8 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   `--list-themes` lists the built-in themes and reads nothing.
 - `query QUERY [FILE]` runs a read-only GQL query (the SLCR query profile of
   `slcr-gql`) against a specification (default `SPEC.slcr.toml`) and writes the
-  rows to stdout as an aligned table, or with `--format tsv` / `json`. The
+  rows to stdout as an aligned table (cells escaped with `escape`), or
+  with `--format tsv` / `json`, which are documents (`write_document`). The
   query is parsed before the file is read; `--param NAME=JSON` binds `$NAME`.
   Findings go to stderr as `vet` reports them, and a file that breaks an
   invariant fails with `QueryFailed`. Nodes are written as their SLCR IDs and
@@ -370,7 +371,8 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   proposed document's, else the base's), then each edit indented, with
   values written whole, a line at a time, the value before on lines
   starting `-` and the value after on lines starting `+`; places are paths such as `REQ-001.children[2]`, indexed from
-  0 as in the JSON. Specification text is escaped (`escape`): every
+  0 as in the JSON. Specification text is escaped (`escape`, in
+  `src/terminal/escape.rs`, which every command shares): every
   control character but a line break, and every bidirectional formatting
   character, as `\r`, `\t`, or `\u{1b}`; a value's final line break is
   written as `\n`; and a changed value whose lines would still look alike
@@ -435,6 +437,22 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   project root, …", the term `--slcr-dir`'s help introduces.
 - All user-facing output goes through `Terminal` (`src/terminal/`), which owns
   color detection (`--enable-colors`) and logging setup (`--log-level` / `LOG_LEVEL`).
+  It also escapes, at that boundary, every control character but a line
+  break or a tab, and every bidirectional formatting character, in text
+  from files (REQ-129), as `slcr diff` does (`terminal::escape`, the one
+  implementation): `write_stdout`/`write_stdout_line` (text for a person)
+  and every diagnostic always; `write_document`/`write_document_line`
+  (JSON, TSV, Markdown, HTML) only when stdout is a terminal
+  (`IsTerminal`), so pipes, redirects, and golden files get exact bytes.
+  Use `write_document` only for machine-readable or document output.
+  Diagnostics go through `terminal::diagnostic::Escaped`, a copy with
+  message, help, labels, causes, related diagnostics, and source (and its
+  name) escaped and labels remapped into the escaped source, so miette's
+  own colors survive; the error hook renders through it too. Log fields
+  are escaped by the logger's field formatter (`logging::write_field`).
+  A cell or value that must stay on one line uses `escape(text, false)`,
+  which escapes line breaks and tabs too (`query`'s table, `tools list`'s
+  sources, `diff`'s values) before it is measured or laid out.
 - Errors are `thiserror` + `miette::Diagnostic` types; use `#[diagnostic(help(...))]`
   for remediation hints rather than ad-hoc messages.
 
@@ -879,6 +897,10 @@ Three layers, all run by `cargo make test` (the doc examples are run by
 - **Unit tests**, inline in `#[cfg(test)]` modules, test the library directly:
   exact strings, error types via `downcast_ref`, and `figment::Jail` for
   anything that touches the working directory.
+  `Terminal::captured(stdout_is_terminal)` is a `Terminal` writing to
+  buffers whose stdout is, or isn't, a terminal: the seam for what a
+  terminal is given, which the CLI suite, always piped, can't see
+  (`src/cli/escaped.rs` runs every document-writing command through it).
 - **CLI end-to-end snapshot tests**, in `tests/cli/`, run the real binary and
   snapshot what a user sees with [`insta`](https://insta.rs) and `insta-cmd`.
   They live outside `src/` because only integration tests get the built
