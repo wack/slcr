@@ -1,0 +1,37 @@
+# Each validator proves one acceptance criterion of the `slcr`
+# specification (SPEC.slcr.toml) by running one unit test of
+# `src/terminal`, where everything `slcr` writes for a person, and every
+# document it writes to stdout, is escaped: these tests reach what the
+# CLI's snapshot tests can't, a stdout that is a terminal and every part
+# of a diagnostic.
+formatVersion = "1"
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-326"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::documents_are_escaped_only_on_a_terminal" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::diagnostics_never_give_a_terminal_control_characters" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::text_for_a_person_is_always_escaped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-328"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::escaping_changes_nothing_else" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-331"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::logging::tests::log_lines_escape_what_they_log" }

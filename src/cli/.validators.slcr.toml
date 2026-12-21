@@ -1,0 +1,18 @@
+# Each validator proves one acceptance criterion of the `slcr`
+# specification (SPEC.slcr.toml) by running one unit test of `src/cli`:
+# the CLI's snapshot tests run `slcr` with stdout a pipe, so only a test
+# that gives a command a `Terminal` whose stdout is one sees what a
+# terminal is given.
+formatVersion = "1"
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-326"
+tool = "cargo-nextest-lib"
+with = { test = "cli::escaped::documents_on_a_terminal_are_escaped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-326"
+tool = "cargo-nextest-lib"
+with = { test = "cli::escaped::documents_not_on_a_terminal_are_exact" }

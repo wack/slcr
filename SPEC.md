@@ -1251,9 +1251,11 @@ Rewriting both the title and the body of the canon example's REQ-003 is reported
 <a id="REQ-128"></a>
 #### 1.7.5 Writes text a terminal shows
 
-By default, `slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it: each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line. Within one changed field, the lines of the value before and of the value after MUST differ: should they still be the same, each backslash of both MUST be written as `\\` too. This output is for reading, not an exact encoding of the values, since two different changes can be written alike; `--format json` MUST hold them exactly.
+By default, `slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it: each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line. Within one changed field, the lines of the value before and of the value after MUST differ: should they still be the same, each backslash of both MUST be written as `\\` too. This output is for reading, not an exact encoding of the values, since two different changes can be written alike; `--format json` MUST hold them exactly whenever stdout is not a terminal.
 
 *Rationale:* A specification can come from anyone, and its prose is written to a terminal. An escape sequence in a title could clear the screen or rewrite the lines around it, and a change that only adds a line break or a carriage return would otherwise print as two identical lines, hiding a difference the diff reported. Doubling every backslash would make the output exact, but garble the ordinary prose that holds one, so it is done only when a field's lines would otherwise look alike.
+
+*Depends on:* [Shows text from files without acting on it](#REQ-129)
 
 *Acceptance criteria:*
 
@@ -1268,9 +1270,9 @@ A body that gains only a final line break is reported with `\n` at the end of it
 <a id="REQ-126"></a>
 #### 1.7.6 Reports in JSON
 
-`slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, exactly as the library serializes it, its warnings included, and write nothing to stderr but the files' findings. `--format human` is the default.
+`slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, its warnings included, exactly as the library serializes it unless stdout is a terminal, where it is escaped as every document is, and write nothing to stderr but the files' findings. `--format human` is the default.
 
-*Depends on:* [Diffs two revisions of a specification](#REQ-119), [Describes a diff](#REQ-120)
+*Depends on:* [Diffs two revisions of a specification](#REQ-119), [Describes a diff](#REQ-120), [Shows text from files without acting on it](#REQ-129)
 
 *Terms:* [Diff](#TERM-021)
 
@@ -2214,6 +2216,49 @@ What `slcr` does whichever subcommand runs: its top-level help, and the options 
 <a id="AC-213"></a>**Rejects an unknown preference**
 
 `slcr --enable-colors sometimes version` is a usage error listing `always`, `never`, and `auto`.
+
+<a id="REQ-129"></a>
+### 2.4 Shows text from files without acting on it
+
+`slcr` MUST NOT give a terminal a control character or a bidirectional formatting character from text it read: from a specification, a manifest, a validator file, a descriptor, a validator's output, or a path. Whatever it writes for a person to read, on stdout or stderr, such as tables, status lines, diagnostics and the source they quote, and log lines, MUST be written with each such character but a line break or a tab written as a visible escape, as `slcr diff` writes it, such as `\r`, `\u{1b}`, or `\u{202e}`; like `slcr diff`'s, these escapes are for reading, not an exact encoding of the text. A document written to stdout, such as JSON, TSV, Markdown, or HTML, MUST be written exactly as it is when stdout is not a terminal, and escaped the same way when it is. `slcr`'s own colors MUST still be written as the global `--enable-colors` option says.
+
+*Rationale:* A specification, and every file a project holds, can come from anyone, and much of their text reaches a terminal: titles in a table, a line of source in a diagnostic, a validator's output. An escape sequence could clear the screen, recolor or hide what follows, or set the terminal's title, a carriage return could overwrite a line, and a right-to-left override could reorder what a reviewer reads. A document piped to another program or redirected to a file is data, which escaping would corrupt; written to a terminal, a person reads it.
+
+*Depends on:* [Colors on request](#REQ-083)
+
+*Acceptance criteria:*
+
+<a id="AC-324"></a>**Escapes a query's table**
+
+`slcr query` writing as a table the title and body of a REQ-003 whose title holds an escape sequence and a right-to-left override, and whose body holds a carriage return and a bell, writes each of those characters as an escape.
+
+<a id="AC-325"></a>**Writes piped documents exactly**
+
+With stdout a pipe, `slcr render -o -` in Markdown and HTML writes exactly what it writes to a file, and `slcr slice`, `slcr query --format tsv`, `slcr query --format json`, and `slcr tools show --format json` write the escape character, the right-to-left override, and the bell as they are, JSON escaping only what JSON requires.
+
+<a id="AC-326"></a>**Escapes documents on a terminal**
+
+With stdout a terminal, `slcr render -o -` and `slcr slice` in Markdown and HTML, `slcr query --format tsv` and `--format json`, and `slcr diff --format json` write no control character but a line break or a tab, and the right-to-left override as `\u{202e}`; with stdout not a terminal, they write each as it is.
+
+<a id="AC-327"></a>**Escapes what diagnostics quote**
+
+`slcr vet` of a TOML file whose title holds a raw escape character and a right-to-left override, and `slcr tools add` and `slcr tools update` of a descriptor with a raw escape character in a comment, label the parse error in a snippet that shows each as an escape; `slcr init` given a path holding them, and `slcr tools install` of a source path holding them, name the path escaped. A diagnostic's message, help, labels, cause, related diagnostics, and its source and the source's name are each escaped, its labels still underlining what they label.
+
+<a id="AC-328"></a>**Keeps its own colors**
+
+`slcr vet` of that TOML file with `--enable-colors always` colors its diagnostic with ANSI escapes, while the file's escape character is written as `\u{1b}`.
+
+<a id="AC-329"></a>**Escapes a validator's output**
+
+`slcr check` of a red validator that writes an escape sequence that clears the screen, one that sets the terminal's title, a carriage return within a line, and a right-to-left override shows each as an escape in the end of its output.
+
+<a id="AC-330"></a>**Escapes what tools are declared with**
+
+`slcr tools list` of a tool whose source path holds an escape sequence and a right-to-left override writes it escaped, its columns still aligned, and `slcr tools show` of a descriptor whose schema describes a property with a right-to-left override and a C1 control character writes each as an escape.
+
+<a id="AC-331"></a>**Escapes log lines**
+
+`slcr --log-level debug render` of a path holding an escape sequence and a right-to-left override writes the path escaped in its log line and in its error; a log line's message and fields are each escaped.
 
 <a id="SEC-005"></a>
 ## 3. Library
