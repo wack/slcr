@@ -357,9 +357,11 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
 - `diff OLD NEW` reports what changed from the specification in OLD to the
   one in NEW, as `crate::diff` computes it (see Diffs). Both are required,
   and each is read in the format of its own extension, so one graph in two
-  formats differs in nothing. Each file's findings go to stderr as `vet`
-  reports them; if either breaks an invariant, both are still reported and
-  it fails with `DiffFailed`, naming each that does. It succeeds whether or
+  formats differs in nothing. Both files are loaded before it fails, and
+  every problem of each goes to stderr: an unsupported extension, a read or
+  parse error, and its findings, as `vet` reports them. If either can't be
+  loaded or breaks an invariant, it fails with one `DiffFailed`, naming
+  each such file and why (`Reason`). It succeeds whether or
   not the files differ, like `git diff` (no `--exit-code` yet). By default
   (`--format human`, `src/cli/diff/human.rs`) it writes, in the diff's
   order, one group per node the edits belong to (an edge to its source, a
@@ -368,7 +370,12 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   proposed document's, else the base's), then each edit indented, with
   values written whole, a line at a time, the value before on lines
   starting `-` and the value after on lines starting `+`; places are paths such as `REQ-001.children[2]`, indexed from
-  0 as in the JSON. Two specifications that don't differ write `no
+  0 as in the JSON. Specification text is escaped (`escape`): every
+  control character but a line break, and every bidirectional formatting
+  character, as `\r`, `\t`, or `\u{1b}`; a value's final line break is
+  written as `\n`; and a changed value whose lines would still look alike
+  is written again with each backslash as `\\`, so a difference the diff
+  reports is never hidden. Two specifications that don't differ write `no
   difference`. The diff's warnings go to stderr as diagnostics. `--format
   json` writes the library's document instead, warnings included. It
   knows nothing about git: two paths is what `git difftool --extcmd`

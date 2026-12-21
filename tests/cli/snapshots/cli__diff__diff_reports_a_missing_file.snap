@@ -15,5 +15,8 @@ exit_code: 1
 ----- stdout -----
 
 ----- stderr -----
-Error:   × could not read missing.yaml
+  × could not read missing.yaml
   ╰─▶ No such file or directory (os error 2)
+
+Error:   × could not diff missing.yaml, which could not be loaded
+  help: fix the problems reported above, then diff them again

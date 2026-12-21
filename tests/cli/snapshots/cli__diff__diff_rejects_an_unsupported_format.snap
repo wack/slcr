@@ -15,5 +15,8 @@ exit_code: 1
 ----- stdout -----
 
 ----- stderr -----
-Error:   × SPEC.md is not a YAML, JSON, or TOML file
+  × SPEC.md is not a YAML, JSON, or TOML file
   help: a requirements file's name must end in `.yaml`, `.yml`, `.json`, or `.toml`
+
+Error:   × could not diff SPEC.md, which could not be loaded
+  help: fix the problems reported above, then diff them again

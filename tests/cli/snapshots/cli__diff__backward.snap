@@ -14,6 +14,9 @@ success: true
 exit_code: 0
 ----- stdout -----
 specification shop
+  $schema changed
+    - https://slcr.dev/reference/schemas/spec/v2.schema.json
+    + https://slcr.dev/reference/schemas/spec/v1.schema.json
   spec.name changed
     - store
     + shop
@@ -28,6 +31,9 @@ REQ-001 Orders are accepted
     + Orders are accepted
   rationale set
     + Orders are the business.
+  refinement changed
+    - OR
+    + AND
   children reordered
     - REQ-003, REQ-002
     + REQ-002, REQ-003
@@ -39,6 +45,11 @@ REQ-002 Orders are priced
   modality changed
     - SHOULD
     + MUST
+
+REQ-003 Orders are confirmed
+  acceptanceCriteria reordered
+    - AC-002, AC-001
+    + AC-001, AC-002
 
 REQ-004 Orders are logged
   added at REQ-001.children[2]
@@ -61,10 +72,20 @@ REQ-006 Refunds are issued
     - modality: MUST
   usesTerm TERM-001 removed
 
+AC-003 A card is charged the total
+  moved from REQ-005.acceptanceCriteria[0] to REQ-002.acceptanceCriteria[0]
+
 TERM-001 Order
   aliases changed
     - Purchase
     - Basket
     + Purchase
+  definition changed
+    - A customer's request to buy one or more items.
+    + A customer's request to buy items.
+
+TERM-002 Refund
+  removed from glossary.terms[1]
+    - definition: Money returned to a customer.
 
 ----- stderr -----

@@ -62,22 +62,24 @@ impl Diff {
 
     pub fn dispatch(self) -> Result<()> {
         let DiffArgs { old, new, format } = &self.args;
-        let old_file = RequirementsFile::new(old.clone())?;
-        let new_file = RequirementsFile::new(new.clone())?;
-
         tracing::debug!(old = %old.display(), new = %new.display(), "diffing two requirements files");
         let fs = FileSystem::new()?;
-        let base = self.load(&fs, old_file, old)?;
-        let proposed = self.load(&fs, new_file, new)?;
-        let (Some(base), Some(proposed)) = (&base, &proposed) else {
-            let mut paths = Vec::new();
-            if base.is_none() {
-                paths.push(old.clone());
-            }
-            if proposed.is_none() {
-                paths.push(new.clone());
-            }
-            return Err(DiffFailed { paths }.into());
+        // Both files are loaded, and every problem of each reported, before
+        // either can fail the command.
+        let base = self.load(&fs, old)?;
+        let proposed = self.load(&fs, new)?;
+        let (Ok(base), Ok(proposed)) = (&base, &proposed) else {
+            let files = [(old, &base), (new, &proposed)]
+                .into_iter()
+                .filter_map(|(path, loaded)| {
+                    let reason = *loaded.as_ref().err()?;
+                    Some(Failed {
+                        path: path.clone(),
+                        reason,
+                    })
+                })
+                .collect();
+            return Err(DiffFailed { files }.into());
         };
 
         let diff = crate::diff(base, proposed);
@@ -97,55 +99,100 @@ impl Diff {
         }
     }
 
-    /// The specification in `file`, at `path`, once its findings are
-    /// reported, or nothing if it breaks an invariant.
+    /// The specification at `path`, once every problem with it is reported
+    /// on stderr: that it names no supported format, can't be read or
+    /// parsed, or has findings. A file that can't be loaded or breaks an
+    /// invariant gives the [Reason] it can't be diffed.
     fn load(
         &self,
         fs: &FileSystem,
-        file: RequirementsFile,
         path: &Path,
-    ) -> Result<Option<SlcrRequirementsDocument>> {
-        let unvetted = fs.load_file(file.unvetted())?;
+    ) -> Result<std::result::Result<SlcrRequirementsDocument, Reason>> {
+        let loaded = RequirementsFile::new(path.to_owned())
+            .map_err(miette::Report::new)
+            .and_then(|file| fs.load_file(file.unvetted()));
+        let unvetted = match loaded {
+            Ok(unvetted) => unvetted,
+            Err(error) => {
+                self.terminal.write_diagnostic(error.as_ref())?;
+                return Ok(Err(Reason::Unloadable));
+            }
+        };
         let report = unvetted.report();
         if !report.is_clean() {
             let findings = FileFindings::new(path, &report, false);
             self.terminal.write_diagnostic(&findings)?;
         }
-        Ok(unvetted.into_vetted().ok())
+        Ok(unvetted.into_vetted().map_err(|_| Reason::Unsound))
     }
 }
 
-/// The error returned when either specification breaks its invariants,
-/// which have been reported.
+/// The error returned when either file can't be loaded or breaks its
+/// invariants, once every problem of both has been reported.
+///
+/// It names each such file, with why: "could not diff old.yaml, which
+/// breaks its invariants, and new.yaml, which could not be loaded".
 #[derive(Debug, Error, Diagnostic, PartialEq, Eq)]
-#[error("could not diff {}, which {}", Paths(.paths), break_their(.paths.len()))]
-#[diagnostic(help("fix the violations reported above, then diff them again"))]
+#[error("could not diff {}", Clauses(.files))]
+#[diagnostic(help("fix the problems reported above, then diff them again"))]
 pub struct DiffFailed {
-    paths: Vec<PathBuf>,
+    files: Vec<Failed>,
 }
 
-/// "breaks its invariants" for one file, "break their invariants" for more.
-fn break_their(count: usize) -> &'static str {
-    match count {
-        1 => "breaks its invariants",
-        _ => "break their invariants",
+/// A file that can't be diffed, and why.
+#[derive(Debug, PartialEq, Eq)]
+struct Failed {
+    path: PathBuf,
+    reason: Reason,
+}
+
+/// Why a file can't be diffed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reason {
+    /// It names no supported format, or can't be read or parsed.
+    Unloadable,
+    /// It breaks an invariant.
+    Unsound,
+}
+
+impl Reason {
+    /// What is wrong with `count` files for this reason, after "which".
+    fn clause(self, count: usize) -> &'static str {
+        match (self, count) {
+            (Self::Unloadable, _) => "could not be loaded",
+            (Self::Unsound, 1) => "breaks its invariants",
+            (Self::Unsound, _) => "break their invariants",
+        }
     }
 }
 
-/// Paths joined in prose: "a.yaml", or "a.yaml and b.yaml".
-struct Paths<'a>(&'a [PathBuf]);
+/// The files that failed, in prose: "a.yaml and b.yaml, which break their
+/// invariants" when they failed alike, and otherwise a clause for each.
+struct Clauses<'a>(&'a [Failed]);
 
-impl Display for Paths<'_> {
+impl Display for Clauses<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, path) in self.0.iter().enumerate() {
-            match index {
-                0 => {}
-                _ if index + 1 == self.0.len() => f.write_str(" and ")?,
-                _ => f.write_str(", ")?,
+        let alike = self
+            .0
+            .windows(2)
+            .all(|pair| pair[0].reason == pair[1].reason);
+        let and = |f: &mut fmt::Formatter<'_>, index: usize| match index {
+            0 => Ok(()),
+            _ if index + 1 == self.0.len() && alike => f.write_str(" and "),
+            _ if index + 1 == self.0.len() => f.write_str(", and "),
+            _ => f.write_str(", "),
+        };
+        for (index, failed) in self.0.iter().enumerate() {
+            and(f, index)?;
+            Display::fmt(&failed.path.display(), f)?;
+            if !alike {
+                write!(f, ", which {}", failed.reason.clause(1))?;
             }
-            Display::fmt(&path.display(), f)?;
         }
-        Ok(())
+        match self.0.first() {
+            Some(first) if alike => write!(f, ", which {}", first.reason.clause(self.0.len())),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -206,49 +253,106 @@ mod tests {
         }
     }
 
+    /// A file that can't be diffed, for `reason`.
+    fn failed(path: &str, reason: Reason) -> Failed {
+        Failed {
+            path: PathBuf::from(path),
+            reason,
+        }
+    }
+
     #[test]
-    fn diff_refuses_every_file_that_breaks_its_invariants() {
+    fn diff_refuses_every_file_it_cannot_diff() {
         Jail::expect_with(|jail| {
             let broken = TODO_API_YAML.replace("refines: [REQ-008]", "refines: [REQ-099]");
             jail.create_file("old.yaml", &broken)?;
             jail.create_file("new.yaml", &broken)?;
             jail.create_file("canon.toml", TODO_API_TOML)?;
-            let err = run(&["old.yaml", "new.yaml"]).unwrap_err();
-            assert_eq!(
-                err.downcast_ref::<DiffFailed>(),
-                Some(&DiffFailed {
-                    paths: vec![PathBuf::from("old.yaml"), PathBuf::from("new.yaml")],
-                })
-            );
-            let err = run(&["canon.toml", "new.yaml"]).unwrap_err();
-            assert_eq!(
-                err.downcast_ref::<DiffFailed>(),
-                Some(&DiffFailed {
-                    paths: vec![PathBuf::from("new.yaml")],
-                })
-            );
+            jail.create_file("garbled.yaml", "root: [unclosed")?;
+            let cases = [
+                (
+                    ["old.yaml", "new.yaml"],
+                    vec![
+                        failed("old.yaml", Reason::Unsound),
+                        failed("new.yaml", Reason::Unsound),
+                    ],
+                ),
+                (
+                    ["canon.toml", "new.yaml"],
+                    vec![failed("new.yaml", Reason::Unsound)],
+                ),
+                (
+                    ["old.yaml", "SPEC.md"],
+                    vec![
+                        failed("old.yaml", Reason::Unsound),
+                        failed("SPEC.md", Reason::Unloadable),
+                    ],
+                ),
+                (
+                    ["garbled.yaml", "missing.toml"],
+                    vec![
+                        failed("garbled.yaml", Reason::Unloadable),
+                        failed("missing.toml", Reason::Unloadable),
+                    ],
+                ),
+            ];
+            for (args, files) in cases {
+                let err = run(&args).unwrap_err();
+                assert_eq!(
+                    err.downcast_ref::<DiffFailed>(),
+                    Some(&DiffFailed { files }),
+                    "{args:?}"
+                );
+            }
             run(&["canon.toml", "canon.toml"]).unwrap();
             Ok(())
         });
     }
 
     #[test]
-    fn errors_render_with_their_help() {
+    fn errors_name_each_file_and_why() {
+        let cases = [
+            (
+                vec![failed("old.yaml", Reason::Unsound)],
+                "could not diff old.yaml, which breaks its invariants",
+            ),
+            (
+                vec![failed("new.yaml", Reason::Unloadable)],
+                "could not diff new.yaml, which could not be loaded",
+            ),
+            (
+                vec![
+                    failed("old.yaml", Reason::Unsound),
+                    failed("new.yaml", Reason::Unsound),
+                ],
+                "could not diff old.yaml and new.yaml, which break their invariants",
+            ),
+            (
+                vec![
+                    failed("old.yaml", Reason::Unloadable),
+                    failed("new.yaml", Reason::Unloadable),
+                ],
+                "could not diff old.yaml and new.yaml, which could not be loaded",
+            ),
+            (
+                vec![
+                    failed("old.yaml", Reason::Unsound),
+                    failed("new.yaml", Reason::Unloadable),
+                ],
+                "could not diff old.yaml, which breaks its invariants, and new.yaml, \
+                 which could not be loaded",
+            ),
+        ];
+        for (files, message) in cases {
+            assert_eq!(DiffFailed { files }.to_string(), message);
+        }
         let one = DiffFailed {
-            paths: vec![PathBuf::from("old.yaml")],
-        };
-        let two = DiffFailed {
-            paths: vec![PathBuf::from("old.yaml"), PathBuf::from("new.yaml")],
+            files: vec![failed("old.yaml", Reason::Unsound)],
         };
         assert_eq!(
             render_plain(&one),
             "  × could not diff old.yaml, which breaks its invariants\n  \
-             help: fix the violations reported above, then diff them again\n"
-        );
-        assert_eq!(
-            render_plain(&two),
-            "  × could not diff old.yaml and new.yaml, which break their invariants\n  \
-             help: fix the violations reported above, then diff them again\n"
+             help: fix the problems reported above, then diff them again\n"
         );
     }
 }

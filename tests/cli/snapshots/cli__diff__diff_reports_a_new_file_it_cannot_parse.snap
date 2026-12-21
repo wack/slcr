@@ -1,0 +1,29 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.yaml
+    - todo-api.garbled.toml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+  × could not parse todo-api.garbled.toml as TOML
+   ╭─[todo-api.garbled.toml:2:6]
+ 1 │ formatVersion = "1"
+ 2 │ [spec
+   ·      ┬
+   ·      ╰─┤ invalid table header
+   ·        │ expected `.`, `]`
+ 3 │ name = "todo-api"
+   ╰────
+
+Error:   × could not diff todo-api.garbled.toml, which could not be loaded
+  help: fix the problems reported above, then diff them again

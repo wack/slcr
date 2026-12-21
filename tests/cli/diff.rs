@@ -14,7 +14,7 @@ const PROPOSED_YAML: &str = include_str!("../fixtures/todo-api.proposed.spec.yam
 const DIFF_JSON: &str = include_str!("../fixtures/todo-api.diff.json");
 
 /// A small specification, the base of a revision that holds every kind of
-/// edit a pair of specifications can have.
+/// edit of a node in the tree and the glossary's terms.
 const SHOP: &str = r#"$schema: https://slcr.dev/reference/schemas/spec/v1.schema.json
 formatVersion: "1"
 spec:
@@ -43,6 +43,11 @@ root:
               body: The shop MUST price each order.
               modality: MUST
               refines: [REQ-001]
+              acceptanceCriteria:
+                - kind: acceptanceCriterion
+                  id: AC-003
+                  title: A card is charged the total
+                  body: Paying for an order charges its total.
             - kind: requirement
               id: REQ-003
               title: Orders are confirmed
@@ -54,6 +59,10 @@ root:
                   id: AC-001
                   title: A confirmation is sent
                   body: Placing an order sends a confirmation.
+                - kind: acceptanceCriterion
+                  id: AC-002
+                  title: The confirmation names the items
+                  body: The confirmation lists every item of the order.
             - kind: requirement
               id: REQ-004
               title: Orders are logged
@@ -82,12 +91,14 @@ glossary:
       definition: A customer's request to buy items.
 "#;
 
-/// [SHOP] revised: renamed; REQ-001 retitled, without its rationale, and
-/// its refiners reordered; REQ-002 weakened to SHOULD; REQ-004 removed;
-/// REQ-005 moved under Orders, depending on REQ-003 instead of REQ-002;
-/// Payments given a body and a new requirement, REQ-006, with a rationale
-/// of two paragraphs and a term; and the term given another alias.
-const SHOP_REVISED: &str = r#"$schema: https://slcr.dev/reference/schemas/spec/v1.schema.json
+/// [SHOP] revised: renamed, under another `$schema`; REQ-001 retitled,
+/// without its rationale, satisfied by either refiner, and its refiners
+/// reordered; REQ-002 weakened to SHOULD, its criterion moved to REQ-005;
+/// REQ-003's criteria reordered; REQ-004 removed; REQ-005 moved under
+/// Orders, depending on REQ-003 instead of REQ-002; Payments given a body
+/// and a new requirement, REQ-006, with a rationale of two paragraphs and
+/// a term; the term given another alias and definition; and a new term.
+const SHOP_REVISED: &str = r#"$schema: https://slcr.dev/reference/schemas/spec/v2.schema.json
 formatVersion: "1"
 spec:
   name: store
@@ -106,7 +117,7 @@ root:
           title: Orders are taken
           body: The shop MUST accept orders.
           modality: MUST
-          refinement: AND
+          refinement: OR
           children:
             - kind: requirement
               id: REQ-003
@@ -115,6 +126,10 @@ root:
               modality: MUST
               refines: [REQ-001]
               acceptanceCriteria:
+                - kind: acceptanceCriterion
+                  id: AC-002
+                  title: The confirmation names the items
+                  body: The confirmation lists every item of the order.
                 - kind: acceptanceCriterion
                   id: AC-001
                   title: A confirmation is sent
@@ -131,6 +146,11 @@ root:
           body: The shop MUST charge cards.
           modality: MUST
           dependsOn: [REQ-003]
+          acceptanceCriteria:
+            - kind: acceptanceCriterion
+              id: AC-003
+              title: A card is charged the total
+              body: Paying for an order charges its total.
     - kind: section
       id: SEC-003
       title: Payments
@@ -155,8 +175,57 @@ glossary:
       id: TERM-001
       title: Order
       aliases: [Purchase, Basket]
-      definition: A customer's request to buy items.
+      definition: A customer's request to buy one or more items.
+    - kind: term
+      id: TERM-002
+      title: Refund
+      definition: Money returned to a customer.
 "#;
+
+/// A specification with nothing but its root and its glossary.
+const NOTES: &str = r#"formatVersion: "1"
+spec:
+  name: notes
+root:
+  kind: section
+  id: SEC-001
+  title: Notes
+glossary:
+  kind: section
+  id: SEC-002
+  title: Glossary
+"#;
+
+/// [NOTES] revised: under a `$schema`, with a new root that holds the old
+/// root and the old glossary, retitled, and with a new glossary.
+const NOTES_REVISED: &str = r#"$schema: https://slcr.dev/reference/schemas/spec/v1.schema.json
+formatVersion: "1"
+spec:
+  name: notes
+root:
+  kind: section
+  id: SEC-003
+  title: All notes
+  children:
+    - kind: section
+      id: SEC-001
+      title: Notes
+    - kind: section
+      id: SEC-002
+      title: Former glossary
+glossary:
+  kind: section
+  id: SEC-004
+  title: Terms
+"#;
+
+/// The canon example in YAML with REQ-003's body written as a block that
+/// keeps its final line break, `body` set to `body`.
+fn with_body(body: &str) -> String {
+    let old = "body: The endpoint MUST accept GET to read an item.";
+    assert!(TODO_API_YAML.contains(old));
+    TODO_API_YAML.replace(old, body)
+}
 
 /// The canon example in YAML, with every content field of REQ-003
 /// rewritten: what reusing its ID for another requirement looks like.
@@ -218,6 +287,61 @@ fn diff_reports_each_kind_of_edit() {
     assert_cmd_snapshot!(
         "backward",
         workspace.slcr(&["diff", "shop.revised.yaml", "shop.yaml"])
+    );
+}
+
+#[test]
+fn diff_reports_a_new_root_and_glossary() {
+    let workspace = Workspace::new();
+    workspace
+        .file("notes.yaml", NOTES)
+        .file("notes.revised.yaml", NOTES_REVISED);
+    assert_cmd_snapshot!(
+        "new_root",
+        workspace.slcr(&["diff", "notes.yaml", "notes.revised.yaml"])
+    );
+    assert_cmd_snapshot!(
+        "old_root",
+        workspace.slcr(&["diff", "notes.revised.yaml", "notes.yaml"])
+    );
+}
+
+#[test]
+fn diff_writes_control_characters_as_escapes() {
+    let workspace = Workspace::new();
+    let hostile = TODO_API_YAML
+        .replace(
+            "title: GET reads an item",
+            r#"title: "GET reads\e[2J an\u202E item""#,
+        )
+        .replace(
+            "body: The endpoint MUST accept GET to read an item.",
+            r#"body: "The endpoint MUST accept GET\rto read\tan item.""#,
+        );
+    workspace
+        .file("todo-api.yaml", TODO_API_YAML)
+        .file("todo-api.hostile.yaml", hostile);
+    assert_cmd_snapshot!(workspace.slcr(&["diff", "todo-api.yaml", "todo-api.hostile.yaml"]));
+}
+
+#[test]
+fn diff_never_writes_a_changed_value_alike() {
+    let workspace = Workspace::new();
+    let kept = "body: |\n                The endpoint MUST accept GET to read an item.";
+    let escape = r#"body: "The endpoint MUST accept GET\e to read an item.""#;
+    let spelled = r#"body: "The endpoint MUST accept GET\\u{1b} to read an item.""#;
+    workspace
+        .file("todo-api.yaml", TODO_API_YAML)
+        .file("todo-api.kept.yaml", with_body(kept))
+        .file("todo-api.escape.yaml", with_body(escape))
+        .file("todo-api.spelled.yaml", with_body(spelled));
+    assert_cmd_snapshot!(
+        "final_line_break",
+        workspace.slcr(&["diff", "todo-api.yaml", "todo-api.kept.yaml"])
+    );
+    assert_cmd_snapshot!(
+        "backslash",
+        workspace.slcr(&["diff", "todo-api.escape.yaml", "todo-api.spelled.yaml"])
     );
 }
 
@@ -288,6 +412,35 @@ fn diff_reports_both_files_that_break_their_invariants() {
         .file("old.yaml", with_violation())
         .file("new.yaml", with_violation());
     assert_cmd_snapshot!(workspace.slcr(&["diff", "old.yaml", "new.yaml"]));
+}
+
+#[test]
+fn diff_reports_every_problem_of_both_files() {
+    let workspace = Workspace::new();
+    workspace
+        .file("todo-api.broken.yaml", with_violation())
+        .file("SPEC.md", TODO_API_MD);
+    assert_cmd_snapshot!(workspace.slcr(&["diff", "todo-api.broken.yaml", "SPEC.md"]));
+}
+
+#[test]
+fn diff_reports_an_old_file_it_cannot_parse() {
+    let workspace = Workspace::new();
+    let garbled = TODO_API_YAML.replacen("  title: TodoList API", "  titel: TodoList API", 1);
+    workspace
+        .file("todo-api.garbled.yaml", garbled)
+        .file("todo-api.yaml", TODO_API_YAML);
+    assert_cmd_snapshot!(workspace.slcr(&["diff", "todo-api.garbled.yaml", "todo-api.yaml"]));
+}
+
+#[test]
+fn diff_reports_a_new_file_it_cannot_parse() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.yaml", TODO_API_YAML).file(
+        "todo-api.garbled.toml",
+        "formatVersion = \"1\"\n[spec\nname = \"todo-api\"\n",
+    );
+    assert_cmd_snapshot!(workspace.slcr(&["diff", "todo-api.yaml", "todo-api.garbled.toml"]));
 }
 
 #[test]

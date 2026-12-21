@@ -5,6 +5,14 @@
 //! so a run of edits that belong to one node is one group. Values are
 //! written in full, a line at a time: a line of the value before starts
 //! with `-`, and a line of the value after with `+`.
+//!
+//! Specification text is written so that a terminal can't act on it, and
+//! so that values that differ never look alike: a control character other
+//! than a line break, and a bidirectional formatting character, is written
+//! as an escape (`\r`, `\t`, or `\u{1b}`), and a value's final line break
+//! as `\n` at the end of its last line. Should a changed value still look
+//! the same before and after, which only a backslash in it can cause, each
+//! backslash of both is written as `\\` too.
 
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -38,7 +46,7 @@ pub(super) fn report(
             match owner {
                 Owner::Specification => out.line(format!("specification {}", proposed.spec.name())),
                 Owner::Node(id) => match titles.get(&id) {
-                    Some(title) => out.line(format!("{id} {title}")),
+                    Some(title) => out.line(format!("{id} {}", escape(title.as_str(), false))),
                     None => out.line(id),
                 },
             }
@@ -200,11 +208,20 @@ impl Out {
             _ => "changed",
         };
         self.line(format!("  {field} {verb}"));
-        if let Some(before) = before {
-            self.value('-', &before);
+        let written = |backslashes| {
+            let lines =
+                |value: &Option<String>| value.as_deref().map(|value| lines(value, backslashes));
+            (lines(&before), lines(&after))
+        };
+        let (mut was, mut is) = written(false);
+        if was.is_some() && was == is {
+            (was, is) = written(true);
         }
-        if let Some(after) = after {
-            self.value('+', &after);
+        for line in was.iter().flatten() {
+            self.value_line('-', "", line);
+        }
+        for line in is.iter().flatten() {
+            self.value_line('+', "", line);
         }
     }
 
@@ -259,20 +276,21 @@ impl Out {
     /// Write one field of a node: `+ name: value` for a value of one line,
     /// and otherwise `+ name:` followed by the value's lines, indented.
     fn field(&mut self, sign: char, name: &str, value: &str) {
-        if value.contains('\n') {
-            self.line(format!("    {sign} {name}:"));
-            for line in value.lines() {
-                self.value_line(sign, "  ", line);
+        match lines(value, false).as_slice() {
+            [line] => self.line(format!("    {sign} {name}: {line}")),
+            lines => {
+                self.line(format!("    {sign} {name}:"));
+                for line in lines {
+                    self.value_line(sign, "  ", line);
+                }
             }
-        } else {
-            self.line(format!("    {sign} {name}: {value}"));
         }
     }
 
     /// Write each line of `value`, starting with `sign`.
     fn value(&mut self, sign: char, value: &str) {
-        for line in value.lines() {
-            self.value_line(sign, "", line);
+        for line in lines(value, false) {
+            self.value_line(sign, "", &line);
         }
     }
 
@@ -285,6 +303,55 @@ impl Out {
             self.line(format!("    {sign} {indent}{line}"));
         }
     }
+}
+
+/// The lines `value` is written as: split at each line break and each
+/// [escape]d, with a final line break written as `\n` at the end of the
+/// last line, so that it is never lost.
+fn lines(value: &str, backslashes: bool) -> Vec<String> {
+    let (text, final_break) = match value.strip_suffix('\n') {
+        Some(text) => (text, true),
+        None => (value, false),
+    };
+    let mut lines: Vec<String> = text
+        .split('\n')
+        .map(|line| escape(line, backslashes))
+        .collect();
+    if let (true, Some(last)) = (final_break, lines.last_mut()) {
+        last.push_str(r"\n");
+    }
+    lines
+}
+
+/// `text`, with each control character and each bidirectional formatting
+/// character written as an escape, `\n`, `\r`, `\t`, or one such as
+/// `\u{1b}`, so that a terminal shows it rather than acting on it, and each
+/// backslash written as `\\` if `backslashes`.
+fn escape(text: &str, backslashes: bool) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\n' => escaped.push_str(r"\n"),
+            '\r' => escaped.push_str(r"\r"),
+            '\t' => escaped.push_str(r"\t"),
+            '\\' if backslashes => escaped.push_str(r"\\"),
+            c if c.is_control() || is_bidi_control(c) => {
+                escaped.extend(c.escape_unicode());
+            }
+            c => escaped.push(c),
+        }
+    }
+    escaped
+}
+
+/// Whether `c` is a bidirectional formatting character, which reorders
+/// the text around it as a terminal shows it: an embedding, override, or
+/// isolate, or a directional mark.
+fn is_bidi_control(c: char) -> bool {
+    matches!(
+        c,
+        '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+    )
 }
 
 /// A term's aliases, one a line, or nothing if it has none.
@@ -367,6 +434,52 @@ mod tests {
              \x20   + body:\n    +   One.\n    +\n    +   Two.\n\
              \x20   + modality: MUST\n"
         );
+    }
+
+    #[test]
+    fn a_terminal_never_acts_on_specification_text() {
+        assert_eq!(
+            escape("a\u{1b}[2J\rb\tc\u{7f}\u{9b}\u{202e}d\\e", false),
+            r"a\u{1b}[2J\rb\tc\u{7f}\u{9b}\u{202e}d\e"
+        );
+        assert_eq!(escape(r"a\u{1b}", true), r"a\\u{1b}");
+        assert_eq!(escape("Héllo, “world”", false), "Héllo, “world”");
+    }
+
+    #[test]
+    fn a_final_line_break_is_written_as_an_escape() {
+        assert_eq!(lines("One.", false), ["One."]);
+        assert_eq!(lines("One.\n", false), [r"One.\n"]);
+        assert_eq!(lines("One.\n\nTwo.\n", false), ["One.", "", r"Two.\n"]);
+        assert_eq!(lines("One.\n\n", false), ["One.", r"\n"]);
+        assert_eq!(lines("One.\r\nTwo.", false), [r"One.\r", "Two."]);
+    }
+
+    #[test]
+    fn a_changed_value_never_looks_the_same_before_and_after() {
+        let body = |text: &str| Some(text.to_owned().try_into().unwrap());
+        let node = NodeId::Requirement(RequirementId::new(1));
+        let cases = [
+            (
+                "One.",
+                "One.\n",
+                "  body changed\n    - One.\n    + One.\\n\n",
+            ),
+            (
+                "A \u{1b} B",
+                r"A \u{1b} B",
+                "  body changed\n    - A \\u{1b} B\n    + A \\\\u{1b} B\n",
+            ),
+        ];
+        for (before, after, expected) in cases {
+            let mut out = Out::default();
+            out.change(&FieldChange::Body {
+                node,
+                before: body(before),
+                after: body(after),
+            });
+            assert_eq!(out.0, expected, "{before:?} {after:?}");
+        }
     }
 
     #[test]

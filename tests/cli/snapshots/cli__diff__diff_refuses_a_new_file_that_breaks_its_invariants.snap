@@ -22,4 +22,4 @@ Error:
   help: set `refinement` to AND, OR, or XOR
 
 Error:   × could not diff todo-api.broken.yaml, which breaks its invariants
-  help: fix the violations reported above, then diff them again
+  help: fix the problems reported above, then diff them again
