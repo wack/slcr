@@ -49,10 +49,25 @@ const TODO_API_TOML: &str = include_str!("../fixtures/todo-api.spec.toml");
 const NEXTEST_DESCRIPTOR: &str = include_str!("../fixtures/cargo-nextest.descriptor.toml");
 /// What the canon example renders to.
 const TODO_API_MD: &str = include_str!("../fixtures/todo-api.md");
+/// What the canon example renders to as HTML, in the default theme.
+const TODO_API_HTML: &str = include_str!("../fixtures/todo-api.html");
+
+/// The part of an HTML rendering after its embedded styles, which name
+/// every class the markup has: the page's body.
+fn body(html: &str) -> &str {
+    let start = html.find("<body").expect("an HTML page");
+    &html[start..]
+}
 
 /// Environment variables that change what `slcr` prints. They are removed
 /// so that a developer's or CI's environment can't leak into a snapshot.
-const AMBIENT: [&str; 4] = ["LOG_LEVEL", "CLICOLOR", "CLICOLOR_FORCE", "NO_COLOR"];
+const AMBIENT: [&str; 5] = [
+    "LOG_LEVEL",
+    "CLICOLOR",
+    "CLICOLOR_FORCE",
+    "NO_COLOR",
+    "SLCR_THEME",
+];
 
 /// The canon example in YAML, with REQ-001's `refinement` removed though
 /// REQ-002 and REQ-003 refine it: one violation.

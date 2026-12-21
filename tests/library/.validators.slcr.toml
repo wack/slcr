@@ -64,6 +64,12 @@ with = { target = "library", test = "slicing_a_requirement_the_document_lacks_fa
 
 [[validator]]
 requirement = "slcr/REQ-088"
+criterion = "AC-283"
+tool = "cargo-insta"
+with = { target = "library", test = "documents_render_and_slice_as_html_as_the_cli_writes_them" }
+
+[[validator]]
+requirement = "slcr/REQ-088"
 criterion = "AC-222"
 tool = "cargo-insta"
 with = { target = "library", test = "queries_return_rows_as_slcr_query_writes_them" }
@@ -97,6 +103,12 @@ requirement = "slcr/REQ-090"
 criterion = "AC-225"
 tool = "cargo-insta"
 with = { target = "library", test = "invalid_manifests_are_rejected_with_where_the_problem_is" }
+
+[[validator]]
+requirement = "slcr/REQ-090"
+criterion = "AC-285"
+tool = "cargo-insta"
+with = { target = "library", test = "manifests_keep_their_render_settings" }
 
 [[validator]]
 requirement = "slcr/REQ-091"

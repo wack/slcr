@@ -61,6 +61,8 @@ semver = "1.0.28"
 serde.workspace = true
 serde-saphyr = "1.3"
 serde_json.workspace = true
+# Converts a specification's Markdown prose to HTML for `render --format html`.
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 slcr-gql.workspace = true
 tempfile = "3"
 thiserror.workspace = true
@@ -95,7 +97,6 @@ figment = { version = "0.10", default-features = false, features = [
 ] }
 insta = { version = "1", features = ["filters", "redactions"] }
 insta-cmd = "0.7"
-pulldown-cmark = { version = "0.13", default-features = false }
 rcgen = "0.14.10"
 tokio = { version = "1", features = ["net", "io-util"] }
 tokio-rustls = "0.26"

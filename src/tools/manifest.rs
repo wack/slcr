@@ -411,9 +411,9 @@ fn manifest_in(dir: &Path) -> Lookup {
 
 /// The contents of `SLCR.toml`, validated against the manifest schema.
 ///
-/// It serializes in its canonical form: `formatVersion`, `specs`, then
-/// `tools`, omitted when empty, in key order, each with its `version`,
-/// `source`, and `pin`. [Manifest::to_toml] writes that form as the TOML
+/// It serializes in its canonical form: `formatVersion`, `specs`,
+/// `render`, omitted when absent, then `tools`, omitted when empty, in key
+/// order, each with its `version`, `source`, and `pin`. [Manifest::to_toml] writes that form as the TOML
 /// `slcr tools add` writes.
 #[derive(Clone, Debug, PartialEq, Getters, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -422,6 +422,10 @@ pub struct Manifest {
     /// The specification files the project consumes, as globs.
     #[serde(deserialize_with = "non_empty_set")]
     specs: Vec<ProjectGlob>,
+    /// How `slcr render` and `slcr slice` render the project's
+    /// specifications.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    render: Option<RenderSettings>,
     /// The declared descriptors, by manifest key.
     #[serde(
         default,
@@ -439,8 +443,9 @@ impl Manifest {
         Format::Toml.parse(Path::new(MANIFEST), source.to_owned())
     }
 
-    /// The manifest as TOML: `formatVersion` and `specs`, then a
-    /// `[tools.<key>]` table for each tool in key order, with its `source`
+    /// The manifest as TOML: `formatVersion` and `specs`, then a `[render]`
+    /// table if it has one, then a `[tools.<key>]` table for each tool in
+    /// key order, with its `source`
     /// inline, as `slcr tools add` writes one. Comments and formatting of
     /// the TOML the manifest was read from are not kept, but it reads back
     /// as an equal manifest.
@@ -452,6 +457,11 @@ impl Manifest {
         );
         let specs: toml_edit::Array = self.specs.iter().map(ProjectGlob::as_str).collect();
         document.insert("specs", toml_edit::value(specs));
+        if let Some(render) = &self.render {
+            let mut table = Table::new();
+            table.insert("theme", toml_edit::value(render.theme.as_str()));
+            document.insert("render", Item::Table(table));
+        }
         for (key, entry) in &self.tools {
             insert_tool(&mut document, key, entry);
         }
@@ -490,6 +500,46 @@ fn insert_tool(document: &mut DocumentMut, key: &ToolKey, entry: &ToolEntry) {
             tools.insert(key.as_str(), Value::InlineTable(table));
         }
         _ => unreachable!("a manifest that deserialized has a `tools` table"),
+    }
+}
+
+/// The `[render]` table: how the project's specifications render.
+#[derive(Clone, Debug, PartialEq, Eq, Getters, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenderSettings {
+    /// The theme of an HTML rendering, unless `--theme` or `SLCR_THEME`
+    /// names another.
+    theme: ThemeSetting,
+}
+
+/// A theme as the manifest names it: a built-in theme's name, such as
+/// `paper`, or the path of a CSS file relative to the SLCR directory, such as
+/// `docs/brand.css`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String")]
+pub struct ThemeSetting(String);
+
+impl TryFrom<String> for ThemeSetting {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        let is_path = value.contains(['/', '\\']) || value.to_ascii_lowercase().ends_with(".css");
+        if value.is_empty() {
+            Err("`theme` must name a theme".to_owned())
+        } else if is_path && !is_project_relative(&value) {
+            Err(format!(
+                "{value:?} is not a path relative to the directory of SLCR.toml, which uses forward \
+                 slashes, with no leading `/` and no `..` segment"
+            ))
+        } else {
+            Ok(Self(value))
+        }
+    }
+}
+
+impl ThemeSetting {
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 

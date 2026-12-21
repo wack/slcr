@@ -1,0 +1,18 @@
+---
+source: tests/cli/render.rs
+info:
+  program: slcr
+  args:
+    - render
+    - "--list-themes"
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+default  A clean sans-serif page that follows the reader's light or dark setting
+paper    A serif page in black on white, laid out for reading and printing
+
+----- stderr -----

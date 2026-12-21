@@ -26,6 +26,18 @@ Arguments:
           [default: SPEC.slcr.toml]
 
 Options:
+      --format <FORMAT>
+          What to write the slice as: Markdown, or one self-contained HTML page styled by a theme
+
+          Possible values:
+          - markdown: Canonical Markdown, which reads wherever code is read
+          - html:     One self-contained HTML page, styled by a theme
+          
+          [default: markdown]
+
+      --theme <THEME>
+          The theme of an HTML slice: a built-in theme's name, or the path of a CSS file to embed after the base styles. Defaults to `$SLCR_THEME`, then to the `[render]` theme in `SLCR.toml`, and then to `default`. `slcr render --list-themes` lists the built-in themes
+
       --enable-colors <ENABLE_COLORS>
           Whether to color the output
 

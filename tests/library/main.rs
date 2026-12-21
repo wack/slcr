@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 use slcr::vet::{self, Problem};
 use slcr::{
-    Format, Manifest, QueryError, RequirementId, SlcrRequirementsDocument, SliceError,
+    Format, Manifest, QueryError, RequirementId, SlcrRequirementsDocument, SliceError, Theme,
     UnvettedDocument,
 };
 use tempfile::TempDir;
@@ -25,6 +25,8 @@ const TODO_API_JSON: &str = include_str!("../fixtures/todo-api.spec.json");
 const TODO_API_TOML: &str = include_str!("../fixtures/todo-api.spec.toml");
 const TODO_API_MD: &str = include_str!("../fixtures/todo-api.md");
 const TODO_API_REQ_005_MD: &str = include_str!("../fixtures/todo-api.REQ-005.md");
+const TODO_API_HTML: &str = include_str!("../fixtures/todo-api.html");
+const TODO_API_REQ_005_HTML: &str = include_str!("../fixtures/todo-api.REQ-005.html");
 
 /// A directory holding `files`, each a path and its contents.
 fn directory(files: &[(&str, &str)]) -> TempDir {
@@ -43,6 +45,7 @@ fn slcr(dir: &Path, args: &[&str]) -> String {
         .args(args)
         .current_dir(dir)
         .env_remove("LOG_LEVEL")
+        .env_remove("SLCR_THEME")
         .env("NO_COLOR", "1")
         // The descriptor store, which these tests never fill.
         .env("XDG_DATA_HOME", dir.join(".data"))
@@ -303,6 +306,25 @@ fn requirements_slice_as_slcr_slice_writes_them() {
 }
 
 #[test]
+fn documents_render_and_slice_as_html_as_the_cli_writes_them() {
+    let canon = canon();
+    assert_eq!(slcr::render_html(&canon, &Theme::default()), TODO_API_HTML);
+    let requirement: RequirementId = "REQ-005".parse().unwrap();
+    let slice = block_on(slcr::slice_html(&canon, requirement, &Theme::default())).unwrap();
+    assert_eq!(slice, TODO_API_REQ_005_HTML);
+
+    // In another theme too.
+    let dir = directory(&[("SPEC.slcr.json", TODO_API_JSON)]);
+    let paper = Theme::named("paper").unwrap();
+    let args = ["SPEC.slcr.json", "--format", "html", "--theme", "paper"];
+    let rendered = slcr(dir.path(), &[&["render", "-o", "-"], &args[..]].concat());
+    assert_eq!(rendered, slcr::render_html(&canon, &paper));
+    let sliced = slcr(dir.path(), &[&["slice", "REQ-005"], &args[..]].concat());
+    let slice = block_on(slcr::slice_html(&canon, requirement, &paper)).unwrap();
+    assert_eq!(sliced, slice);
+}
+
+#[test]
 fn slicing_a_requirement_the_document_lacks_fails() {
     let requirement: RequirementId = "REQ-999".parse().unwrap();
     let error = block_on(slcr::slice(&canon(), requirement)).unwrap_err();
@@ -445,6 +467,42 @@ fn manifests_serialize_in_their_canonical_form() {
     assert_eq!(json, r#"{"formatVersion":"1","specs":["SPEC.slcr.toml"]}"#);
     let read: Manifest = serde_json::from_str(&json).unwrap();
     assert_eq!(read, bare);
+}
+
+#[test]
+fn manifests_keep_their_render_settings() {
+    let source = "[render]\ntheme = \"paper\"\n\n\
+                  [tools.ast-grep]\nversion = \"0.3.1\"\n\
+                  source = { path = \"tools/ast-grep.toml\" }\n\
+                  pin = \"blake3:41ab9c7e5d3f1a0b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b\"\n\n\
+                  # The keys before any table.\n";
+    let source = format!("formatVersion = \"1\"\nspecs = [\"SPEC.slcr.toml\"]\n{source}");
+    let manifest = Manifest::parse(&source).unwrap();
+    let theme = manifest.render().as_ref().unwrap().theme().as_str();
+    assert_eq!(theme, "paper");
+    let toml = manifest.to_toml();
+    assert_eq!(
+        toml,
+        r#"formatVersion = "1"
+specs = ["SPEC.slcr.toml"]
+
+[render]
+theme = "paper"
+
+[tools.ast-grep]
+version = "0.3.1"
+source = { path = "tools/ast-grep.toml" }
+pin = "blake3:41ab9c7e5d3f1a0b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a3b5c7d9e1f3a5b"
+"#
+    );
+    assert_eq!(Manifest::parse(&toml).unwrap(), manifest);
+    let json = serde_json::to_string(&manifest).unwrap();
+    let render = json.find("\"render\"").unwrap();
+    assert!(json.find("\"specs\"").unwrap() < render);
+    assert!(render < json.find("\"tools\"").unwrap());
+
+    let leaving = "formatVersion = \"1\"\nspecs = [\"SPEC.slcr.toml\"]\n\n[render]\ntheme = \"../brand.css\"\n";
+    assert!(Manifest::parse(leaving).is_err());
 }
 
 #[test]

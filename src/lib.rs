@@ -12,7 +12,9 @@
 //! - [vet] vets specifications and projects held in memory, and reports
 //!   what it found as `slcr vet --format json` does.
 //! - [render], [slice()], and [query()] produce what `slcr render`, `slcr
-//!   slice`, and `slcr query --format json` write.
+//!   slice`, and `slcr query --format json` write; [render_html] and
+//!   [slice_html] what `render` and `slice` write with `--format html`, in
+//!   a [Theme].
 //! - [Manifest] is a project's `SLCR.toml`, read with [Manifest::parse]
 //!   and written with [Manifest::to_toml]. Reading, writing, and vetting a
 //!   manifest never fetch a tool's descriptor from its [Source]; only the
@@ -167,6 +169,8 @@ pub use cli::init::Initialized;
 pub use config::Cli;
 pub use fs::format::{Format, ParseError};
 pub use query::{Cell, InvalidQuery, Rows};
+pub use render::Theme;
+pub use render::theme::{BuiltInTheme, DEFAULT_THEME};
 pub use spec::graph::{FormatVersion, SCHEMA_URL, SlcrRequirementsDocument, UnvettedDocument};
 pub use spec::id::{CriterionId, RequirementId, SectionId, TermId};
 pub use spec::text::{SpecName, Title};
@@ -177,8 +181,8 @@ pub use terminal::Terminal;
 pub use tools::add::Added as ToolAdded;
 pub use tools::install::Installed;
 pub use tools::manifest::{
-    DirectoryProblem, Given, MANIFEST, Manifest, Project, ProjectError, ProjectGlob, ToolEntry,
-    UnusableDirectory,
+    DirectoryProblem, Given, MANIFEST, Manifest, Project, ProjectError, ProjectGlob,
+    RenderSettings, ThemeSetting, ToolEntry, UnusableDirectory,
 };
 pub use tools::pin::Pin;
 pub use tools::remove::Removed as ToolRemoved;
@@ -202,7 +206,7 @@ mod library;
 /// A project's specifications: discovering, loading, and indexing them.
 mod project;
 pub mod query;
-/// The canonical Markdown rendering of a specification.
+/// The canonical renderings of a specification, in Markdown and in HTML.
 mod render;
 /// Running one validator and reading its outcome.
 mod run;
@@ -226,12 +230,38 @@ pub fn render(document: &SlcrRequirementsDocument) -> String {
     render::document(document)
 }
 
+/// `document` as an HTML page in `theme`, byte for byte as `slcr render
+/// --format html` writes it.
+pub fn render_html(document: &SlcrRequirementsDocument, theme: &Theme) -> String {
+    render::html(document, theme)
+}
+
 /// The slice of `requirement` in `document`, as Markdown, byte for byte as
 /// `slcr slice` writes it.
 pub async fn slice(
     document: &SlcrRequirementsDocument,
     requirement: RequirementId,
 ) -> Result<String, SliceError> {
+    let members = slice_members(document, requirement).await?;
+    Ok(render::slice(document, &members))
+}
+
+/// The slice of `requirement` in `document`, as an HTML page in `theme`,
+/// byte for byte as `slcr slice --format html` writes it.
+pub async fn slice_html(
+    document: &SlcrRequirementsDocument,
+    requirement: RequirementId,
+    theme: &Theme,
+) -> Result<String, SliceError> {
+    let members = slice_members(document, requirement).await?;
+    Ok(render::slice_html(document, &members, theme))
+}
+
+/// What the slice of `requirement` in `document` includes.
+async fn slice_members(
+    document: &SlcrRequirementsDocument,
+    requirement: RequirementId,
+) -> Result<slice::Members, SliceError> {
     let known = document
         .requirements()
         .iter()
@@ -240,8 +270,7 @@ pub async fn slice(
         return Err(SliceError::UnknownRequirement { requirement });
     }
     let graph = query::SpecGraph::new(document).await?;
-    let members = slice::members(&graph, requirement).await?;
-    Ok(render::slice(document, &members))
+    Ok(slice::members(&graph, requirement).await?)
 }
 
 /// Why [slice()] returned no slice.

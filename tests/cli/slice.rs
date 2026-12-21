@@ -10,6 +10,8 @@ use super::{
 
 /// What the canon example's controller, REQ-005, slices to.
 const TODO_API_REQ_005_MD: &str = include_str!("../fixtures/todo-api.REQ-005.md");
+/// What it slices to as HTML, in the default theme.
+const TODO_API_REQ_005_HTML: &str = include_str!("../fixtures/todo-api.REQ-005.html");
 
 /// A workspace holding the canon example at the well-known path.
 fn canon() -> Workspace {
@@ -115,4 +117,32 @@ fn slice_rejects_an_unsupported_format() {
     let workspace = Workspace::new();
     workspace.file("SPEC.md", TODO_API_MD);
     assert_cmd_snapshot!(workspace.slcr(&["slice", "REQ-001", "SPEC.md"]));
+}
+
+#[test]
+fn slice_writes_the_golden_html_slice() {
+    let workspace = canon();
+    let output = workspace
+        .slcr(&["slice", "REQ-005", "--format", "html"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        TODO_API_REQ_005_HTML
+    );
+    assert_eq!(workspace.files(), ["SPEC.slcr.toml"]);
+}
+
+#[test]
+fn slice_themes_its_html_as_render_does() {
+    let workspace = canon();
+    let output = workspace
+        .slcr(&["slice", "REQ-005", "--format", "html", "--theme", "paper"])
+        .output()
+        .unwrap();
+    let html = String::from_utf8(output.stdout).unwrap();
+    assert!(html.contains("slcr theme \"paper\""), "{html}");
+    assert_cmd_snapshot!(workspace.slcr(&["slice", "REQ-005", "--theme", "paper"]));
 }

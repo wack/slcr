@@ -1,0 +1,19 @@
+/* slcr theme "default": a clean sans-serif page that follows the
+   reader's light or dark setting. The base styles hold its light colors. */
+:root { color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --slcr-bg: #111418;
+    --slcr-surface: #1a1e25;
+    --slcr-text: #e6e9ee;
+    --slcr-muted: #9aa3af;
+    --slcr-border: #2e343d;
+    --slcr-link: #84adff;
+    --slcr-accent: #84adff;
+    --slcr-highlight: #3a3212;
+    --slcr-code-bg: #1f242c;
+    --slcr-and: #4cc38a;
+    --slcr-or: #f0a04b;
+    --slcr-xor: #cf9bf0;
+  }
+}

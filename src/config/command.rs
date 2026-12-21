@@ -13,7 +13,7 @@ use crate::terminal::Terminal;
 pub enum SlcrCommand {
     /// Create a specification with its root and Glossary sections
     Init(InitArgs),
-    /// Render a specification as Markdown, to `SPEC.md` by default
+    /// Render a specification as Markdown, to `SPEC.md` by default, or as HTML
     Render(RenderArgs),
     /// Query a specification with GQL
     Query(QueryArgs),

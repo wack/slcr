@@ -21,7 +21,10 @@
 //! linking to it, so that each of those links resolves within the slice.
 //! Prose is copied as written, as in the document.
 
-use super::{GENERATED_PREFIX, Number, Renderer};
+use super::NodeKind;
+use super::{
+    HtmlWriter, MarkdownWriter, Number, Origin, Renderer, Theme, Writer, requirement_kind,
+};
 use crate::slice::{Detail, Members};
 use crate::spec::graph::SlcrRequirementsDocument;
 use crate::spec::id::{DependencyId, RequirementId};
@@ -34,45 +37,76 @@ const RELATED_LEVEL: usize = 3;
 /// Render the slice of the requirement `members` is for, from `graph`, as
 /// Markdown.
 pub(crate) fn slice(graph: &SlcrRequirementsDocument, members: &Members) -> String {
+    render(graph, members, MarkdownWriter::new())
+}
+
+/// Render the slice of the requirement `members` is for, from `graph`, as
+/// an HTML page styled by `theme`.
+pub(crate) fn slice_html(
+    graph: &SlcrRequirementsDocument,
+    members: &Members,
+    theme: &Theme,
+) -> String {
+    render(graph, members, HtmlWriter::new(theme))
+}
+
+/// Render the slice with `out`. Each node is written whole before the next,
+/// so none is nested in another's markup: the slice's order, not the
+/// containment tree, decides where each goes.
+fn render<W: Writer>(graph: &SlcrRequirementsDocument, members: &Members, out: W) -> String {
     let requirement = members.requirement();
     let entries = Placement::new(graph, members).entries;
-    let mut renderer = Renderer::new(graph, Some(members));
-    renderer.blocks.push(&format!(
-        "{GENERATED_PREFIX}from the {} specification: the slice for {requirement}. Do not \
-         edit: change the specification and run `slcr slice {requirement}`. -->",
-        graph.spec().name()
-    ));
+    let mut renderer = Renderer::new(graph, Some(members), out);
+    let origin = Origin {
+        spec: graph.spec().name(),
+        slice: Some(requirement),
+    };
+    let title = graph
+        .requirements()
+        .into_iter()
+        .find(|candidate| *candidate.id() == requirement)
+        .map_or_else(String::new, |sliced| format!("{} · ", sliced.title()));
+    renderer
+        .out
+        .begin(origin, &format!("{title}{}", graph.root().title()));
 
     let (placed, related): (Vec<_>, Vec<_>) = entries.iter().partition(|entry| entry.in_place);
     for entry in placed {
-        renderer.heading(entry.node.id(), &entry.number, entry.node.title());
+        let id = entry.node.id();
+        renderer.heading(entry.node.kind(), &id, &entry.number, entry.node.title());
         renderer.block(entry);
+        renderer.out.end_entry();
+        renderer.out.close();
     }
     if !related.is_empty() {
-        renderer.blocks.push("## Related requirements");
+        renderer.out.related();
     }
     for entry in related {
+        let id = entry.node.id();
         renderer.heading_at(
             RELATED_LEVEL,
-            entry.node.id(),
+            entry.node.kind(),
+            &id,
             &entry.number,
             entry.node.title(),
         );
-        let path: Vec<String> = entry
+        let path: Vec<_> = entry
             .ancestors
             .iter()
             .map(|ancestor| renderer.dependency_link(*ancestor))
             .collect();
-        renderer.labeled("In", &path.join(" › "));
+        renderer.out.labeled(super::Label::In, &path);
         renderer.block(entry);
+        renderer.out.end_entry();
+        renderer.out.close();
     }
 
     let root = graph.root();
     renderer.glossary(&Number::default().child(root.children().len() + 1));
-    renderer.blocks.finish()
+    renderer.out.finish()
 }
 
-impl Renderer<'_> {
+impl<W: Writer> Renderer<'_, W> {
     /// What `entry` shows under its heading.
     fn block(&mut self, entry: &Entry<'_>) {
         match entry.node {
@@ -101,6 +135,13 @@ impl<'a> Node<'a> {
         match self {
             Self::Section(section) => DependencyId::Section(*section.id()),
             Self::Requirement(requirement, _) => DependencyId::Requirement(*requirement.id()),
+        }
+    }
+
+    fn kind(self) -> NodeKind {
+        match self {
+            Self::Section(_) => NodeKind::Section,
+            Self::Requirement(requirement, _) => requirement_kind(requirement),
         }
     }
 
