@@ -1,0 +1,91 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - shop.yaml
+    - shop.revised.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+specification store
+  $schema changed
+    - https://slcr.dev/reference/schemas/spec/v1.schema.json
+    + https://slcr.dev/reference/schemas/spec/v2.schema.json
+  spec.name changed
+    - shop
+    + store
+
+SEC-003 Payments
+  body set
+    + How customers pay.
+
+REQ-001 Orders are taken
+  title changed
+    - Orders are accepted
+    + Orders are taken
+  rationale unset
+    - Orders are the business.
+  refinement changed
+    - AND
+    + OR
+  children reordered
+    - REQ-002, REQ-003
+    + REQ-003, REQ-002
+
+REQ-002 Orders are priced
+  body changed
+    - The shop MUST price each order.
+    + The shop SHOULD price each order.
+  modality changed
+    - MUST
+    + SHOULD
+
+REQ-003 Orders are confirmed
+  acceptanceCriteria reordered
+    - AC-001, AC-002
+    + AC-002, AC-001
+
+REQ-004 Orders are logged
+  removed from REQ-001.children[2]
+    - body: The shop SHOULD log each order.
+    - modality: SHOULD
+  refines REQ-001 removed
+
+REQ-005 Cards are charged
+  moved from SEC-003.children[0] to SEC-002.children[1]
+  dependsOn REQ-002 removed
+  dependsOn REQ-003 added
+
+REQ-006 Refunds are issued
+  added at SEC-003.children[0]
+    + body: The shop MUST refund a cancelled order.
+    + rationale:
+    +   Customers expect their money back.
+    +
+    +   Card networks require it.
+    + modality: MUST
+  usesTerm TERM-001 added
+
+AC-003 A card is charged the total
+  moved from REQ-002.acceptanceCriteria[0] to REQ-005.acceptanceCriteria[0]
+
+TERM-001 Order
+  aliases changed
+    - Purchase
+    + Purchase
+    + Basket
+  definition changed
+    - A customer's request to buy items.
+    + A customer's request to buy one or more items.
+
+TERM-002 Refund
+  added at glossary.terms[1]
+    + definition: Money returned to a customer.
+
+----- stderr -----

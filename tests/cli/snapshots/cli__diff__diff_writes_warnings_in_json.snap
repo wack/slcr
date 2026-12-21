@@ -1,0 +1,47 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - "--format"
+    - json
+    - todo-api.yaml
+    - todo-api.reused.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+{
+  "edits": [
+    {
+      "edit": "fieldChanged",
+      "change": {
+        "field": "title",
+        "node": "REQ-003",
+        "before": "GET reads an item",
+        "after": "Lists are archived"
+      }
+    },
+    {
+      "edit": "fieldChanged",
+      "change": {
+        "field": "body",
+        "node": "REQ-003",
+        "before": "The endpoint MUST accept GET to read an item.",
+        "after": "A list MUST be archived after a year."
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "code": "suspected-id-reuse",
+      "node": "REQ-003"
+    }
+  ]
+}
+
+----- stderr -----

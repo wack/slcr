@@ -32,6 +32,7 @@ macro_rules! assert_cmd_snapshot {
 }
 
 mod check;
+mod diff;
 mod global;
 mod init;
 mod query;

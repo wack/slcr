@@ -1,0 +1,35 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - notes.revised.yaml
+    - notes.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+specification notes
+  $schema unset
+    - https://slcr.dev/reference/schemas/spec/v1.schema.json
+
+SEC-001 Notes
+  moved from SEC-003.children[0] to root
+
+SEC-002 Glossary
+  moved from SEC-003.children[1] to glossary
+  title changed
+    - Former glossary
+    + Glossary
+
+SEC-003 All notes
+  removed from root
+
+SEC-004 Terms
+  removed from glossary
+
+----- stderr -----

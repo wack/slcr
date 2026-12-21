@@ -922,6 +922,152 @@ criterion = "AC-119"
 tool = "cargo-insta"
 with = { target = "cli", test = "slice::slice_rejects_an_unsupported_format" }
 
+# slcr diff
+
+[[validator]]
+requirement = "slcr/REQ-122"
+criterion = "AC-299"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_no_difference" }
+
+[[validator]]
+requirement = "slcr/REQ-122"
+criterion = "AC-300"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_the_worked_example" }
+
+[[validator]]
+requirement = "slcr/REQ-122"
+criterion = "AC-301"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_each_kind_of_edit" }
+
+[[validator]]
+requirement = "slcr/REQ-122"
+criterion = "AC-318"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_new_root_and_glossary" }
+
+[[validator]]
+requirement = "slcr/REQ-123"
+criterion = "AC-302"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reads_each_file_in_its_own_format" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-303"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_warnings_and_diffs_anyway" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-304"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_refuses_an_old_file_that_breaks_its_invariants" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-305"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_refuses_a_new_file_that_breaks_its_invariants" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-306"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_both_files_that_break_their_invariants" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-319"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_every_problem_of_both_files" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-320"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_an_old_file_it_cannot_parse" }
+
+[[validator]]
+requirement = "slcr/REQ-124"
+criterion = "AC-321"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_new_file_it_cannot_parse" }
+
+[[validator]]
+requirement = "slcr/REQ-125"
+criterion = "AC-307"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_warns_about_a_suspected_id_reuse" }
+
+[[validator]]
+requirement = "slcr/REQ-128"
+criterion = "AC-322"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_writes_control_characters_as_escapes" }
+
+[[validator]]
+requirement = "slcr/REQ-128"
+criterion = "AC-323"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_never_writes_a_changed_value_alike" }
+
+[[validator]]
+requirement = "slcr/REQ-126"
+criterion = "AC-308"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_writes_the_worked_example_as_json" }
+
+[[validator]]
+requirement = "slcr/REQ-126"
+criterion = "AC-309"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_writes_no_difference_as_json" }
+
+[[validator]]
+requirement = "slcr/REQ-126"
+criterion = "AC-310"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_writes_warnings_in_json" }
+
+[[validator]]
+requirement = "slcr/REQ-127"
+criterion = "AC-311"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_help" }
+
+[[validator]]
+requirement = "slcr/REQ-127"
+criterion = "AC-312"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_requires_two_files" }
+
+[[validator]]
+requirement = "slcr/REQ-127"
+criterion = "AC-313"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_takes_only_two_files" }
+
+[[validator]]
+requirement = "slcr/REQ-127"
+criterion = "AC-314"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_missing_file" }
+
+[[validator]]
+requirement = "slcr/REQ-127"
+criterion = "AC-315"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_rejects_an_unsupported_format" }
+
+[[validator]]
+requirement = "slcr/REQ-127"
+criterion = "AC-316"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_rejects_an_unknown_output_format" }
+
 # slcr tools
 
 [[validator]]

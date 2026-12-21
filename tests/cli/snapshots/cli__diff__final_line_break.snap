@@ -1,0 +1,21 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.yaml
+    - todo-api.kept.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+REQ-003 GET reads an item
+  body changed
+    - The endpoint MUST accept GET to read an item.
+    + The endpoint MUST accept GET to read an item.\n
+
+----- stderr -----

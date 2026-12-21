@@ -1,0 +1,26 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.yaml
+    - todo-api.hostile.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+REQ-003 GET reads\u{1b}[2J an\u{202e} item
+  title changed
+    - GET reads an item
+    + GET reads\u{1b}[2J an\u{202e} item
+  body changed
+    - The endpoint MUST accept GET to read an item.
+    + The endpoint MUST accept GET\rto read\tan item.
+
+----- stderr -----
+  ⚠ every content field of REQ-003 changed; was its ID reused for another node?
+  help: IDs are never reused: give a new node the next free ID instead

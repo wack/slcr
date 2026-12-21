@@ -2,8 +2,8 @@ use clap::Subcommand;
 use miette::Result;
 
 use crate::cli::{
-    Check, CheckArgs, Init, InitArgs, Query, QueryArgs, Render, RenderArgs, Slice, SliceArgs,
-    Tools, ToolsArgs, Version, Vet, VetArgs,
+    Check, CheckArgs, Diff, DiffArgs, Init, InitArgs, Query, QueryArgs, Render, RenderArgs, Slice,
+    SliceArgs, Tools, ToolsArgs, Version, Vet, VetArgs,
 };
 use crate::terminal::Terminal;
 
@@ -19,6 +19,8 @@ pub enum SlcrCommand {
     Query(QueryArgs),
     /// Write the slice for one requirement: the context an agent needs to implement it
     Slice(SliceArgs),
+    /// Report what changed between two revisions of a specification
+    Diff(DiffArgs),
     /// Run every validator and report whether the requirements are satisfied
     Check(CheckArgs),
     /// Report the invariants requirements and validator files break, without running anything
@@ -37,6 +39,7 @@ impl SlcrCommand {
             Self::Render(args) => Render::new(console, args).dispatch(),
             Self::Query(args) => Query::new(console, args).dispatch(),
             Self::Slice(args) => Slice::new(console, args).dispatch(),
+            Self::Diff(args) => Diff::new(console, args).dispatch(),
             Self::Check(args) => Check::new(console, args).dispatch(),
             Self::Vet(args) => Vet::new(console, args).dispatch(),
             Self::Tools(args) => Tools::new(console, args).dispatch(),
@@ -109,6 +112,12 @@ mod tests {
             let cli = Cli::parse_from(argv);
             assert!(matches!(cli.cmd(), Some(SlcrCommand::Slice(_))), "{argv:?}");
         }
+    }
+
+    #[test]
+    fn diff_parses_two_files() {
+        let cli = Cli::parse_from(["slcr", "diff", "old.toml", "new.yaml"]);
+        assert!(matches!(cli.cmd(), Some(SlcrCommand::Diff(_))));
     }
 
     #[test]

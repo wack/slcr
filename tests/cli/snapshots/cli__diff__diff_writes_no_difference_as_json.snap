@@ -1,0 +1,23 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - "--format"
+    - json
+    - todo-api.toml
+    - todo-api.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+{
+  "edits": [],
+  "warnings": []
+}
+
+----- stderr -----

@@ -1,0 +1,51 @@
+---
+source: tests/cli/diff.rs
+info:
+  program: slcr
+  args:
+    - diff
+    - todo-api.yaml
+    - todo-api.proposed.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+REQ-003 GET reads an item
+  body changed
+    - The endpoint MUST accept GET to read an item.
+    + The endpoint MUST accept GET requests to read a single item.
+
+REQ-004 Request is authenticated
+  moved from REQ-002.children[0] to SEC-005.children[0]
+  refines REQ-011 added
+
+REQ-007 Table todo_list_item exists
+  body changed
+    - There MUST be a table `todo_list_item` with columns `title` (string) and `done` (bool).
+    + There MUST be a table `todo_list_item` with columns `title` (string, at most 200 characters) and `done` (bool).
+
+REQ-011 DELETE removes an item
+  added at REQ-001.children[2]
+    + body: The endpoint MUST accept DELETE to remove an item.
+    + modality: MUST
+    + refinement: AND
+  refines REQ-001 added
+
+AC-001 Table schema is declared
+  body changed
+    - A table named `todo_list_item` is declared with a string column `title` and a boolean column `done`. A structural match against the schema or migration source is sufficient.
+    + A table named `todo_list_item` is declared with a string column `title` of at most 200 characters and a boolean column `done`. A structural match against the schema or migration source is sufficient.
+
+AC-002 DELETE is routed
+  added at REQ-011.acceptanceCriteria[0]
+    + body: A route for DELETE on a single item is declared and reaches the controller.
+
+TERM-001 TodoListItem
+  definition changed
+    - A single item on a to-do list, with a title and a done flag.
+    + A single item on a to-do list, with a title of at most 200 characters and a done flag.
+
+----- stderr -----

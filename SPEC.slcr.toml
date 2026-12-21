@@ -1367,6 +1367,227 @@ body = "`slcr slice REQ-001 SPEC.md` fails, listing the supported extensions."
 
 [[root.children.children]]
 kind = "requirement"
+id = "REQ-121"
+title = "diff"
+body = "`slcr` MUST have a `diff` subcommand that reports what changed between two revisions of a specification as typed edits, matched by ID, rather than as lines."
+rationale = "A line diff of two specification files misleads: moving a requirement looks like removing one and adding another, and converting TOML to YAML changes every line and no meaning. `slcr diff` takes two paths, which is what `git difftool --extcmd` passes a tool, so it reviews any two revisions without knowing anything about git."
+modality = "MUST"
+refinement = "AND"
+usesTerm = ["TERM-001", "TERM-021"]
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-122"
+title = "Reports what changed"
+body = "`slcr diff OLD NEW` MUST write to stdout the diff from the specification in OLD to the one in NEW, and write no file. By default it MUST write it for a person, grouped by node in the diff's order: a line naming each node that edits belong to by its ID and title, or the specification as a whole by its name, then each of those edits beneath it, writing a value as it was on lines that start with `-` and as it is on lines that start with `+`. When the two do not differ, it MUST write `no difference`. It MUST succeed whether or not they differ."
+rationale = "Like `git diff`, the command reports a difference and doesn't judge it, so a script can run it on any pair without taking a change for a failure. An explicit line for no difference tells a person that the files were compared, which an empty output does not."
+modality = "MUST"
+refines = ["REQ-121"]
+dependsOn = ["REQ-119"]
+usesTerm = ["TERM-021"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-299"
+title = "Reports no difference"
+body = "`slcr diff old.yaml new.yaml`, both holding the canon example, writes `no difference` and exits with status 0."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-300"
+title = "Reports the worked example"
+body = "The canon example and its revision `todo-api.proposed.spec.yaml` are reported as the nine edits of the worked example, under the seven nodes they belong to, each named by its ID and title, with exit status 0, nothing on stderr, and no file written."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-301"
+title = "Reports each kind of edit"
+body = "A revision that renames the specification and changes its `$schema`; sets a section's body; retitles a requirement, unsets its rationale, changes its refinement, and reorders its children; changes a requirement's body and modality; reorders a requirement's acceptance criteria, and moves one to another requirement; removes a requirement; moves one into another section and changes what it depends on; adds one with a rationale of two paragraphs and a term it uses; changes a term's aliases and definition; and adds a term is reported with each of those edits under the node it belongs to, and the other way round with the inverse of each."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-318"
+title = "Reports a new root and glossary"
+body = "A revision that sets the `$schema` of a specification holding only its root and its glossary, puts both, the glossary retitled, under a new root, and adds a new glossary is reported as the old root moved from `root` and the old glossary from `glossary`, and the new ones added there; the other way round, they are moved back and the new ones removed, and the `$schema` is unset."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-123"
+title = "Reads each file in its own format"
+body = "`slcr diff` MUST read each file in the format its own extension names, so that one graph written in two formats differs in nothing."
+modality = "MUST"
+refines = ["REQ-121"]
+usesTerm = ["TERM-002"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-302"
+title = "Diffs one graph in two formats to nothing"
+body = "The canon example in TOML and in YAML is reported as `no difference`, and the canon example in TOML, JSON, and YAML each diffs to the same report against its revision in YAML, with nothing on stderr."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-124"
+title = "Diffs only sound specifications"
+body = "`slcr diff` MUST load both files before it fails, and write every problem of each to stderr: that it names no supported format, can't be read, or can't be parsed, and its findings, as `slcr vet` reports them. It MUST diff specifications whose findings are only warnings. When either file can't be loaded or breaks an invariant, it MUST NOT diff them, and MUST fail with one error that names each such file and says whether it could not be loaded or breaks its invariants."
+modality = "MUST"
+refines = ["REQ-121"]
+dependsOn = ["REQ-012"]
+usesTerm = ["TERM-005"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-303"
+title = "Diffs despite warnings"
+body = "A NEW file with a warning is diffed against the canon example, with the warning on stderr."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-304"
+title = "Refuses a broken base"
+body = "An OLD file with a violation is not diffed: the violation is on stderr, and the command fails naming the file, with help to fix it."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-305"
+title = "Refuses a broken revision"
+body = "A NEW file with a violation is not diffed: the violation is on stderr, and the command fails naming the file, with help to fix it."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-306"
+title = "Reports both broken files"
+body = "When OLD and NEW both break invariants, the findings of each are on stderr, and the command fails naming both."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-319"
+title = "Reports every problem of both files"
+body = "When OLD breaks an invariant and NEW is `SPEC.md`, the violation and that `SPEC.md` is in no supported format are both on stderr, and the command fails saying that OLD breaks its invariants and `SPEC.md` could not be loaded."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-320"
+title = "Reports a base it can't parse"
+body = "An OLD file in YAML with an unknown field fails, with the parse error on stderr, labeled where it is in the named file, and the command saying that OLD could not be loaded."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-321"
+title = "Reports a revision it can't parse"
+body = "A NEW file in TOML with an unclosed table header fails, with the parse error on stderr, labeled where it is in the named file, and the command saying that NEW could not be loaded."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-125"
+title = "Warns about a suspected ID reuse"
+body = "`slcr diff` MUST write each of the diff's warnings, such as a node whose every content field changed, which suggests that its ID was reused for another node, to stderr as a warning with help, and still succeed."
+modality = "MUST"
+refines = ["REQ-121"]
+dependsOn = ["REQ-119"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-307"
+title = "Warns about a rewritten requirement"
+body = "Rewriting both the title and the body of the canon example's REQ-003 is reported as two field changes, with a warning on stderr that REQ-003's ID may have been reused, and exit status 0."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-128"
+title = "Writes text a terminal shows"
+body = "By default, `slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it: each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\\r`, `\\t`, or `\\u{1b}`, and a value's final line break as `\\n` at the end of its last line. Within one changed field, the lines of the value before and of the value after MUST differ: should they still be the same, each backslash of both MUST be written as `\\\\` too. This output is for reading, not an exact encoding of the values, since two different changes can be written alike; `--format json` MUST hold them exactly."
+rationale = "A specification can come from anyone, and its prose is written to a terminal. An escape sequence in a title could clear the screen or rewrite the lines around it, and a change that only adds a line break or a carriage return would otherwise print as two identical lines, hiding a difference the diff reported. Doubling every backslash would make the output exact, but garble the ordinary prose that holds one, so it is done only when a field's lines would otherwise look alike."
+modality = "MUST"
+refines = ["REQ-121"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-322"
+title = "Escapes what a terminal would act on"
+body = "A revision of the canon example whose REQ-003 title holds an escape character and a right-to-left override, and whose body holds a carriage return and a tab, is reported with each of those characters written as an escape, in the node's line and in the values."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-323"
+title = "Never writes a changed value alike"
+body = "A body that gains only a final line break is reported with `\\n` at the end of its new line, and a body whose escape character becomes the text `\\u{1b}` is reported with each backslash of both values doubled, so that the field's lines before and after differ."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-126"
+title = "Reports in JSON"
+body = "`slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, exactly as the library serializes it, its warnings included, and write nothing to stderr but the files' findings. `--format human` is the default."
+modality = "MUST"
+refines = ["REQ-121"]
+dependsOn = ["REQ-119", "REQ-120"]
+usesTerm = ["TERM-021"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-308"
+title = "Writes the worked example's document"
+body = "`slcr diff --format json` of the canon example and its revision writes exactly the golden file `tests/fixtures/todo-api.diff.json`, with nothing on stderr."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-309"
+title = "Writes an empty diff"
+body = "`slcr diff --format json` of the canon example in TOML and in YAML writes a document with no edits and no warnings."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-310"
+title = "Writes warnings in the document"
+body = "`slcr diff --format json` of the canon example and the rewrite of REQ-003 writes the two field changes and a `suspected-id-reuse` warning naming REQ-003, with nothing on stderr."
+
+[[root.children.children.children]]
+kind = "requirement"
+id = "REQ-127"
+title = "diff usage"
+body = "`slcr diff` MUST require exactly two FILEs, OLD and NEW, fail on a FILE that can't be read or names no supported format, reject a `--format` other than `human` or `json`, and describe itself, its arguments, and its options when given `--help`."
+modality = "MUST"
+refines = ["REQ-121"]
+usesTerm = ["TERM-002"]
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-311"
+title = "Describes itself"
+body = "`slcr diff --help` describes OLD, NEW, and `--format`."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-312"
+title = "Requires two files"
+body = "`slcr diff todo-api.yaml` is a usage error naming `<NEW>`."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-313"
+title = "Takes only two files"
+body = "`slcr diff a.yaml b.yaml c.yaml` is a usage error naming `c.yaml`."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-314"
+title = "Reports a missing file"
+body = "`slcr diff todo-api.yaml missing.yaml` fails, saying that it could not read `missing.yaml`."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-315"
+title = "Rejects an unsupported format"
+body = "`slcr diff SPEC.md todo-api.yaml` fails, listing the supported extensions."
+
+[[root.children.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-316"
+title = "Rejects an unknown output format"
+body = "`slcr diff --format xml` is a usage error listing `human` and `json`."
+
+[[root.children.children]]
+kind = "requirement"
 id = "REQ-039"
 title = "tools"
 body = "`slcr` MUST have a `tools` subcommand that manages the tools a project's validators run, through its manifest: declaring, updating, installing, removing, listing, and showing them."
@@ -2346,7 +2567,7 @@ modality = "MUST"
 kind = "acceptanceCriterion"
 id = "AC-206"
 title = "Prints the help without a subcommand"
-body = "`slcr` alone lists `init`, `render`, `query`, `slice`, `check`, `vet`, `tools`, and `version`, and exits with status 0."
+body = "`slcr` alone lists `init`, `render`, `query`, `slice`, `diff`, `check`, `vet`, `tools`, and `version`, and exits with status 0."
 
 [[root.children.children.acceptanceCriteria]]
 kind = "acceptanceCriterion"
@@ -2736,7 +2957,7 @@ kind = "requirement"
 id = "REQ-119"
 title = "Diffs two revisions of a specification"
 body = "The library MUST compute what changed between two vetted revisions of a specification, the base and the proposed, as a diff: typed edits, matched by ID, in a fixed order, each fact in exactly one edit and no edit referring to another, which replayed on the base give the proposed document. Computing it MUST be synchronous and pure and MUST NOT fail, and a diff MUST NOT be made any other way than by diffing documents, so that holding one proves it describes its two documents."
-rationale = "A program that turns a change to a specification into work starts from what changed, and what an edit obliges depends on the field and the node it touches. A line diff compares serializations instead: it shows a moved requirement as one removed and one added, and a change of format as a change of every line. The `slcr diff` command will write what the library computes."
+rationale = "A program that turns a change to a specification into work starts from what changed, and what an edit obliges depends on the field and the node it touches. A line diff compares serializations instead: it shows a moved requirement as one removed and one added, and a change of format as a change of every line. `slcr diff` writes what the library computes."
 modality = "MUST"
 dependsOn = ["REQ-086"]
 
@@ -2793,6 +3014,12 @@ kind = "acceptanceCriterion"
 id = "AC-296"
 title = "Reorders only what both lists hold"
 body = "A section inserted before its siblings is one added node and reorders nothing, and two swapped siblings are one reorder of their parent's list, with its order before and after."
+
+[[root.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-317"
+title = "Serializes as `slcr diff` writes"
+body = "The diffs of the canon example in TOML against it in YAML, of the worked example in both directions, and of the rewrite of REQ-003 serialize byte for byte as `slcr diff --format json` writes them."
 
 [[root.children.children]]
 kind = "requirement"
@@ -3073,3 +3300,9 @@ kind = "term"
 id = "TERM-020"
 title = "Theme"
 definition = "The CSS an HTML rendering embeds after `slcr`'s base styles: a built-in theme chosen by name, or a CSS file. A theme styles the documented markup of a rendering and changes nothing else in it."
+
+[[glossary.terms]]
+kind = "term"
+id = "TERM-021"
+title = "Diff"
+definition = "What changed between two revisions of a specification, as typed edits of its graph matched by ID: nodes added, removed, and moved, lists reordered, fields changed, set, and unset, and edges added and removed, in a fixed order, with warnings such as a suspected reuse of an ID. Unlike a diff of lines, it is the same whichever format each revision is written in."

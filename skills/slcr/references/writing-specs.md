@@ -93,7 +93,9 @@ like for its requirement. It has `body` (required) and no children.
   slcr query "MATCH (n) WHERE n.id STARTS WITH 'REQ-' RETURN n.id ORDER BY n.id DESC LIMIT 1"
   ```
   Change the prefix for each kind (`AC-`, `SEC-`, `TERM-`). Moving a node to
-  another place in the tree never changes its ID.
+  another place in the tree never changes its ID. `slcr diff OLD NEW` warns
+  about a node whose title and every other content field changed between
+  two revisions, which is what a reused ID looks like.
 
 ## Containment and the four edges
 

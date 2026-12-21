@@ -15,7 +15,8 @@
 //!   specification as a [Diff]: typed edits ([diff::Edit]) in a fixed
 //!   order, and warnings of suspected ID reuse. [Diff::added] and
 //!   [Diff::removed] diff a specification absent on one side. Only these
-//!   make a [Diff], which serializes as JSON.
+//!   make a [Diff], which serializes as JSON as `slcr diff --format json`
+//!   writes it.
 //! - [render], [slice()], and [query()] produce what `slcr render`, `slcr
 //!   slice`, and `slcr query --format json` write; [render_html] and
 //!   [slice_html] what `render` and `slice` write with `--format html`, in
