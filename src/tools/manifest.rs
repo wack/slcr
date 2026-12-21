@@ -513,7 +513,7 @@ pub struct RenderSettings {
 }
 
 /// A theme as the manifest names it: a built-in theme's name, such as
-/// `paper`, or the path of a CSS file relative to the project root, such as
+/// `paper`, or the path of a CSS file relative to the SLCR directory, such as
 /// `docs/brand.css`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
@@ -528,7 +528,7 @@ impl TryFrom<String> for ThemeSetting {
             Err("`theme` must name a theme".to_owned())
         } else if is_path && !is_project_relative(&value) {
             Err(format!(
-                "{value:?} is not a path relative to the project root, which uses forward \
+                "{value:?} is not a path relative to the directory of SLCR.toml, which uses forward \
                  slashes, with no leading `/` and no `..` segment"
             ))
         } else {

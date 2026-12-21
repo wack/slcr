@@ -18,4 +18,4 @@ exit_code: 1
 
 ----- stderr -----
 Error:   × could not read the theme missing.css: No such file or directory (os error 2)
-  help: check the path: one that `--theme` or SLCR_THEME names is relative to the working directory, and one the manifest names to the project root
+  help: check the path: one that `--theme` or SLCR_THEME names is relative to the working directory, and one the manifest names to the directory of SLCR.toml

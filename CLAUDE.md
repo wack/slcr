@@ -328,7 +328,7 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   `render::html` instead, to `.html` by default; everything else works the
   same. `cli::theme::choose` picks its theme: `--theme NAME|PATH`, else
   `$SLCR_THEME`, else the manifest's `[render] theme` (read only then, with a
-  path relative to the project root), else `default`. `--theme` with
+  path relative to the SLCR directory), else `default`. `--theme` with
   Markdown is an error, and `SLCR_THEME` never affects Markdown.
   `--list-themes` lists the built-in themes and reads nothing.
 - `query QUERY [FILE]` runs a read-only GQL query (the SLCR query profile of

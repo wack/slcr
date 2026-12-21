@@ -57,7 +57,7 @@ pub enum ThemeSource {
 pub(crate) struct ManifestTheme {
     /// The theme as `[render] theme` names it.
     name: String,
-    /// The project root, which a path is relative to.
+    /// The SLCR directory, which a path is relative to.
     root: PathBuf,
     /// The manifest, named as messages name it.
     shown: PathBuf,
@@ -96,7 +96,7 @@ fn manifest_theme() -> miette::Result<Option<ManifestTheme>> {
         .as_ref()
         .map(|render| ManifestTheme {
             name: render.theme().as_str().to_owned(),
-            root: project.root().to_path_buf(),
+            root: project.slcr_dir().to_path_buf(),
             shown: project.shown_manifest().to_path_buf(),
         }))
 }
@@ -106,7 +106,7 @@ fn manifest_theme() -> miette::Result<Option<ManifestTheme>> {
 /// `environment`, the value of [THEME_VARIABLE], names, else the one the
 /// project's `manifest` names, else the default. A name that contains a
 /// path separator or ends in `.css` is a CSS file's path, relative to the
-/// working directory or, from the manifest, to the project root; any other
+/// working directory or, from the manifest, to the SLCR directory; any other
 /// is a built-in theme's name.
 pub(crate) fn resolve(
     format: RenderFormat,
@@ -230,7 +230,7 @@ impl Diagnostic for ThemeError {
             ),
             Self::Unreadable { .. } => "check the path: one that `--theme` or SLCR_THEME names \
                                         is relative to the working directory, and one the \
-                                        manifest names to the project root"
+                                        manifest names to the directory of SLCR.toml"
                 .to_owned(),
         };
         Some(Box::new(help))

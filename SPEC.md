@@ -741,9 +741,9 @@ A body holding emphasis, inline code, a fenced code block, a table, and striketh
 <a id="REQ-115"></a>
 #### 1.4.9 Chooses a theme
 
-`slcr render --format html --theme THEME` MUST embed THEME's styles after `slcr`'s base styles, where THEME is the name of a built-in theme or the path of a CSS file. Without `--theme`, the theme MUST be the one `SLCR_THEME` names, if it is set, and otherwise `default`. An unknown name MUST fail, listing the built-in themes, and a file that can't be read MUST fail. `--theme` MUST fail when the format is Markdown, which `SLCR_THEME` MUST NOT change.
+`slcr render --format html --theme THEME` MUST embed THEME's styles after `slcr`'s base styles, where THEME is the name of a built-in theme or the path of a CSS file. Without `--theme`, the theme MUST be the one `SLCR_THEME` names, if it is set; else the one the `theme` of the `[render]` table of the manifest of the project holding the working directory names, if it has one, with a path relative to the SLCR directory; and otherwise `default`. The manifest MUST be read only when neither `--theme` nor `SLCR_THEME` names a theme for HTML. An unknown name MUST fail, listing the built-in themes, and a file that can't be read MUST fail. `--theme` MUST fail when the format is Markdown, which `SLCR_THEME` MUST NOT change.
 
-*Rationale:* Built-in themes make a good page without any CSS. A file lets a project match its own look, and the environment variable lets a person keep their choice without repeating it.
+*Rationale:* Built-in themes make a good page without any CSS. A file lets a project match its own look, the manifest lets a project keep that choice for everyone who renders it, and the environment variable lets a person keep their own.
 
 *Depends on:* [Renders HTML on request](#REQ-112)
 
@@ -754,6 +754,10 @@ A body holding emphasis, inline code, a fenced code block, a table, and striketh
 <a id="AC-277"></a>**Takes the theme from the environment**
 
 With `SLCR_THEME=paper`, `slcr render --format html` embeds the `paper` theme, and `slcr render --format html --theme default` the `default` theme.
+
+<a id="AC-284"></a>**Takes the theme from the manifest**
+
+In a project whose `SLCR.toml` has `theme = "paper"` under `[render]`, `slcr render --format html` embeds the `paper` theme, and with `SLCR_THEME=default` the `default` theme. Run in a subdirectory of a project whose manifest's theme is `docs/brand.css`, it embeds that file from the SLCR directory.
 
 <a id="AC-278"></a>**Embeds a CSS file**
 
@@ -2120,6 +2124,10 @@ A manifest with two `specs` patterns and two tools, one with a URL source and on
 
 A manifest with an unknown key, one without `specs`, and one whose pin isn't `blake3:` and 64 lowercase hexadecimal digits each fail to be read as `SLCR.toml`.
 
+<a id="AC-285"></a>**Writes the render settings**
+
+A manifest whose `[render]` table names the theme `paper` is written with that table after `specs` and before the tools, and reads back equal; as JSON it has `render` between `specs` and `tools`. A `theme` that is a path leaving the project fails to be read.
+
 <a id="REQ-091"></a>
 #### 3.1.6 Never fetches descriptors
 
@@ -2453,7 +2461,7 @@ A project manifest and what it describes: the SLCR files in its SLCR directory, 
 
 *Also called:* SLCR.toml
 
-The file `SLCR.toml`, whose directory is a project's SLCR directory. Its `specs` list the project's requirements files as globs relative to that directory, and its `tools` declare and pin the tools that the project's validators run.
+The file `SLCR.toml`, whose directory is a project's SLCR directory. Its `specs` list the project's requirements files as globs relative to that directory, its optional `[render]` table names the theme of the project's HTML renderings, and its `tools` declare and pin the tools that the project's validators run.
 
 </dd>
 <dt><a id="TERM-019"></a>Project root</dt>

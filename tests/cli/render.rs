@@ -354,7 +354,7 @@ fn render_takes_the_theme_from_the_manifest() {
         .unwrap();
     assert_eq!(String::from_utf8(output.stdout).unwrap(), TODO_API_HTML);
 
-    // A path is relative to the project root, wherever `slcr` runs.
+    // A path is relative to the SLCR directory, wherever `slcr` runs.
     let workspace = Workspace::new();
     workspace
         .file(
