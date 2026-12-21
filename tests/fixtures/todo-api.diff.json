@@ -1,0 +1,101 @@
+{
+  "edits": [
+    {
+      "edit": "fieldChanged",
+      "change": {
+        "field": "body",
+        "node": "REQ-003",
+        "before": "The endpoint MUST accept GET to read an item.",
+        "after": "The endpoint MUST accept GET requests to read a single item."
+      }
+    },
+    {
+      "edit": "nodeMoved",
+      "node": "REQ-004",
+      "from": {
+        "in": "children",
+        "parent": "REQ-002",
+        "index": 0
+      },
+      "to": {
+        "in": "children",
+        "parent": "SEC-005",
+        "index": 0
+      }
+    },
+    {
+      "edit": "edgeAdded",
+      "edge": {
+        "relation": "refines",
+        "source": "REQ-004",
+        "target": "REQ-011"
+      }
+    },
+    {
+      "edit": "fieldChanged",
+      "change": {
+        "field": "body",
+        "node": "REQ-007",
+        "before": "There MUST be a table `todo_list_item` with columns `title` (string) and `done` (bool).",
+        "after": "There MUST be a table `todo_list_item` with columns `title` (string, at most 200 characters) and `done` (bool)."
+      }
+    },
+    {
+      "edit": "nodeAdded",
+      "node": {
+        "kind": "requirement",
+        "id": "REQ-011",
+        "title": "DELETE removes an item",
+        "body": "The endpoint MUST accept DELETE to remove an item.",
+        "modality": "MUST",
+        "refinement": "AND"
+      },
+      "place": {
+        "in": "children",
+        "parent": "REQ-001",
+        "index": 2
+      }
+    },
+    {
+      "edit": "edgeAdded",
+      "edge": {
+        "relation": "refines",
+        "source": "REQ-011",
+        "target": "REQ-001"
+      }
+    },
+    {
+      "edit": "fieldChanged",
+      "change": {
+        "field": "body",
+        "node": "AC-001",
+        "before": "A table named `todo_list_item` is declared with a string column `title` and a boolean column `done`. A structural match against the schema or migration source is sufficient.",
+        "after": "A table named `todo_list_item` is declared with a string column `title` of at most 200 characters and a boolean column `done`. A structural match against the schema or migration source is sufficient."
+      }
+    },
+    {
+      "edit": "nodeAdded",
+      "node": {
+        "kind": "acceptanceCriterion",
+        "id": "AC-002",
+        "title": "DELETE is routed",
+        "body": "A route for DELETE on a single item is declared and reaches the controller."
+      },
+      "place": {
+        "in": "acceptanceCriteria",
+        "parent": "REQ-011",
+        "index": 0
+      }
+    },
+    {
+      "edit": "fieldChanged",
+      "change": {
+        "field": "definition",
+        "node": "TERM-001",
+        "before": "A single item on a to-do list, with a title and a done flag.",
+        "after": "A single item on a to-do list, with a title of at most 200 characters and a done flag."
+      }
+    }
+  ],
+  "warnings": []
+}

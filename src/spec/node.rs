@@ -47,6 +47,10 @@ macro_rules! tagged {
     };
 }
 
+// The fields of every node are visible to the crate, so that the diff
+// (`crate::diff`) reads each node by exhaustive destructuring: a field
+// added here fails to compile until the diff handles it.
+
 tagged!(Section, "section");
 tagged!(Requirement, "requirement");
 tagged!(AcceptanceCriterion, "acceptanceCriterion");
@@ -75,16 +79,16 @@ tagged!(Term, "term");
 )]
 pub struct Section {
     /// The section's ID, unique in the specification.
-    id: SectionId,
+    pub(crate) id: SectionId,
     /// The heading of the section.
-    title: Title,
+    pub(crate) title: Title,
     /// Prose introducing the section.
     #[serde(
         default,
         deserialize_with = "optional::some",
         skip_serializing_if = "Option::is_none"
     )]
-    body: Option<Markdown>,
+    pub(crate) body: Option<Markdown>,
     /// Terms whose definitions this node's slice pulls in. Serialized in ID
     /// order.
     #[cfg_attr(
@@ -96,7 +100,7 @@ pub struct Section {
         deserialize_with = "optional::non_empty_set",
         skip_serializing_if = "Vec::is_empty"
     )]
-    uses_term: Vec<TermId>,
+    pub(crate) uses_term: Vec<TermId>,
     /// Contained Sections and Requirements, in document order.
     #[cfg_attr(feature = "schemars", schemars(extend("minItems" = 1)))]
     #[serde(
@@ -104,7 +108,7 @@ pub struct Section {
         deserialize_with = "optional::non_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
-    children: Vec<SectionChild>,
+    pub(crate) children: Vec<SectionChild>,
 }
 
 impl Section {
@@ -195,20 +199,20 @@ impl Serialize for SectionChild {
 )]
 pub struct Requirement {
     /// The requirement's ID, unique in the specification.
-    id: RequirementId,
+    pub(crate) id: RequirementId,
     /// A short name for the requirement.
-    title: Title,
+    pub(crate) title: Title,
     /// The primary statement, which should contain the modality keyword.
-    body: Markdown,
+    pub(crate) body: Markdown,
     /// Why the requirement exists.
     #[serde(
         default,
         deserialize_with = "optional::some",
         skip_serializing_if = "Option::is_none"
     )]
-    rationale: Option<Markdown>,
+    pub(crate) rationale: Option<Markdown>,
     /// The requirement level of the statement.
-    modality: Modality,
+    pub(crate) modality: Modality,
     /// How the requirements that refine this one combine. Present exactly
     /// when at least one requirement refines this one.
     #[serde(
@@ -216,7 +220,7 @@ pub struct Requirement {
         deserialize_with = "optional::some",
         skip_serializing_if = "Option::is_none"
     )]
-    refinement: Option<Refinement>,
+    pub(crate) refinement: Option<Refinement>,
     /// Requirements this one helps satisfy. Always explicit: nesting never
     /// implies refinement. Serialized in ID order.
     #[cfg_attr(
@@ -228,7 +232,7 @@ pub struct Requirement {
         deserialize_with = "optional::non_empty_set",
         skip_serializing_if = "Vec::is_empty"
     )]
-    refines: Vec<RequirementId>,
+    pub(crate) refines: Vec<RequirementId>,
     /// Requirements or Sections needed to understand or implement this one.
     /// Context only; never affects satisfaction. Serialized in ID order,
     /// Sections before Requirements.
@@ -241,7 +245,7 @@ pub struct Requirement {
         deserialize_with = "optional::non_empty_set",
         skip_serializing_if = "Vec::is_empty"
     )]
-    depends_on: Vec<DependencyId>,
+    pub(crate) depends_on: Vec<DependencyId>,
     /// Terms whose definitions this node's slice pulls in. Serialized in ID
     /// order.
     #[cfg_attr(
@@ -253,7 +257,7 @@ pub struct Requirement {
         deserialize_with = "optional::non_empty_set",
         skip_serializing_if = "Vec::is_empty"
     )]
-    uses_term: Vec<TermId>,
+    pub(crate) uses_term: Vec<TermId>,
     /// Advisory statements of what done looks like, in order.
     #[cfg_attr(feature = "schemars", schemars(extend("minItems" = 1)))]
     #[serde(
@@ -261,7 +265,7 @@ pub struct Requirement {
         deserialize_with = "optional::non_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
-    acceptance_criteria: Vec<AcceptanceCriterion>,
+    pub(crate) acceptance_criteria: Vec<AcceptanceCriterion>,
     /// Contained Requirements, in document order. Containment only: a child
     /// refines this requirement only if its `refines` says so.
     #[cfg_attr(feature = "schemars", schemars(extend("minItems" = 1)))]
@@ -270,7 +274,7 @@ pub struct Requirement {
         deserialize_with = "optional::non_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
-    children: Vec<Requirement>,
+    pub(crate) children: Vec<Requirement>,
 }
 
 /// An RFC 2119 requirement level.
@@ -357,11 +361,11 @@ impl Display for Refinement {
 )]
 pub struct AcceptanceCriterion {
     /// The criterion's ID, unique in the specification.
-    id: CriterionId,
+    pub(crate) id: CriterionId,
     /// A short name for the criterion.
-    title: Title,
+    pub(crate) title: Title,
     /// May contain a formal sketch in a code block; the engine never reads it.
-    body: Markdown,
+    pub(crate) body: Markdown,
 }
 
 /// The auto-created Glossary Section. It contains every Term and nothing
@@ -386,16 +390,16 @@ pub struct AcceptanceCriterion {
 )]
 pub struct Glossary {
     /// The Glossary's ID, a section ID unique in the specification.
-    id: SectionId,
+    pub(crate) id: SectionId,
     /// The Glossary's heading, `Glossary` unless the document renames it.
-    title: Title,
+    pub(crate) title: Title,
     /// Prose introducing the Glossary.
     #[serde(
         default,
         deserialize_with = "optional::some",
         skip_serializing_if = "Option::is_none"
     )]
-    body: Option<Markdown>,
+    pub(crate) body: Option<Markdown>,
     /// Serialized in ID order; rendered alphabetically by title.
     #[cfg_attr(feature = "schemars", schemars(extend("minItems" = 1)))]
     #[serde(
@@ -403,7 +407,7 @@ pub struct Glossary {
         deserialize_with = "optional::non_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
-    terms: Vec<Term>,
+    pub(crate) terms: Vec<Term>,
 }
 
 impl Glossary {
@@ -442,9 +446,9 @@ impl Glossary {
 )]
 pub struct Term {
     /// The term's ID, unique in the specification.
-    id: TermId,
+    pub(crate) id: TermId,
     /// The term as the specification names it.
-    title: Title,
+    pub(crate) title: Title,
     /// Other names for the term.
     #[cfg_attr(
         feature = "schemars",
@@ -455,9 +459,9 @@ pub struct Term {
         deserialize_with = "optional::non_empty_set",
         skip_serializing_if = "Vec::is_empty"
     )]
-    aliases: Vec<Title>,
+    pub(crate) aliases: Vec<Title>,
     /// What the term means.
-    definition: Markdown,
+    pub(crate) definition: Markdown,
 }
 
 #[cfg(test)]

@@ -31,6 +31,8 @@ pub const SCHEMA_URL: &str = "https://slcr.dev/reference/schemas/spec/v1.schema.
         description = "One SLCR specification: a requirements document, stored as a graph. The `root` section holds a tree of sections and requirements in sibling order, and the `glossary` holds the terms. The cross edges `refines`, `dependsOn`, and `usesTerm` are ID references held on their source node. The schema describes the grammar of a document; the invariants it can't express (every reference names a node that exists, `refines` and `dependsOn` form no cycle, each requirement has a `refinement` exactly when another requirement refines it, the IDs in each `refines`, `dependsOn`, and `usesTerm` are in ascending ID order, with sections before requirements in `dependsOn`, and the glossary's terms are in ID order) are checked by vetting."
     )
 )]
+// The fields are visible to the crate, so that the diff (`crate::diff`)
+// reads them by exhaustive destructuring.
 #[serde(remote = "Self", rename_all = "camelCase", deny_unknown_fields)]
 pub struct SlcrRequirementsDocument {
     /// The JSON Schema this document claims to conform to.
@@ -40,17 +42,17 @@ pub struct SlcrRequirementsDocument {
         deserialize_with = "optional::some",
         skip_serializing_if = "Option::is_none"
     )]
-    schema: Option<String>,
+    pub(crate) schema: Option<String>,
     /// The version of the serialization format, not of the specification's
     /// content.
-    format_version: FormatVersion,
+    pub(crate) format_version: FormatVersion,
     /// Facts about the specification as a whole.
-    spec: SpecMetadata,
+    pub(crate) spec: SpecMetadata,
     /// The top of the containment tree.
-    root: Section,
+    pub(crate) root: Section,
     /// Logically the root's last child, held apart because it is fixed and
     /// contains only Terms.
-    glossary: Glossary,
+    pub(crate) glossary: Glossary,
 }
 
 impl SlcrRequirementsDocument {
@@ -213,7 +215,7 @@ impl FormatVersion {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SpecMetadata {
     /// The qualifier in references such as `todo-api/REQ-002`.
-    name: SpecName,
+    pub(crate) name: SpecName,
 }
 
 #[cfg(test)]
