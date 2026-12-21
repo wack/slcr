@@ -203,8 +203,10 @@ The format has exactly one valid spelling per graph:
 - Omit optional fields that are empty. An empty array, an empty string, or
   `null` is an error, not a stand-in for "absent". This includes `refinement`
   on a leaf.
-- Arrays of IDs (`refines`, `dependsOn`, `usesTerm`) are non-empty and have no
-  duplicates.
+- Arrays of IDs (`refines`, `dependsOn`, `usesTerm`) are non-empty, have no
+  duplicates, and are in ascending ID order: by number, so `REQ-999` comes
+  before `REQ-1000`, and in `dependsOn` sections come before requirements.
+  `aliases` keep the order you give them.
 - `glossary.terms` are in ID order.
 - Field names are camelCase: `dependsOn`, `usesTerm`, `acceptanceCriteria`,
   `formatVersion`.
@@ -375,5 +377,6 @@ authentication entirely, because that's someone else's job.
 | `missing-refinement` | Something refines this requirement: set `refinement` to `AND`, `OR`, or `XOR`. |
 | `unexpected-refinement` | Nothing refines this requirement: remove `refinement`, or add the missing `refines` edges on its children. |
 | `term-out-of-order` | Reorder `glossary.terms` by ID. |
+| `reference-out-of-order` | Sort the `refines`, `dependsOn`, or `usesTerm` array the finding names by ID, sections before requirements. |
 | `modality-not-stated` (warning) | Put the modality keyword in the body, in capitals. |
 | `vacuous-and` (warning) | Every refiner of an AND is MAY. Use `OR`, or make a refiner MUST or SHOULD. |

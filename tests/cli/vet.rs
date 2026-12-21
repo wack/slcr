@@ -498,6 +498,75 @@ fn vet_rejects_yaml_scalars_that_are_not_strings() {
     assert_cmd_snapshot!(workspace.slcr(&["vet", "version.yaml", "title.yaml", "quoted.yaml"]));
 }
 
+/// A specification in YAML whose root section uses `root_terms`, and whose
+/// REQ-001 refines `refines` (of REQ-999 and REQ-1000), depends on
+/// `depends_on`, and uses `uses_term`. TERM-002 has two aliases, out of
+/// alphabetical order.
+fn referencing(root_terms: &str, refines: &str, depends_on: &str, uses_term: &str) -> String {
+    let requirement = |id: &str, more: &str| {
+        format!(
+            "    - kind: requirement\n      id: {id}\n      title: Requirement {id}\n      \
+             body: It MUST work.\n      modality: MUST\n{more}"
+        )
+    };
+    let parent = "      refinement: AND\n";
+    format!(
+        "formatVersion: \"1\"\nspec:\n  name: ordering\nroot:\n  kind: section\n  id: SEC-001\n  \
+         title: Ordering\n  usesTerm: {root_terms}\n  children:\n{}{}{}glossary:\n  kind: section\n  \
+         id: SEC-002\n  title: Glossary\n  terms:\n    - kind: term\n      id: TERM-001\n      \
+         title: First\n      definition: The first.\n    - kind: term\n      id: TERM-002\n      \
+         title: Second\n      aliases: [Zweite, Andere]\n      definition: The second.\n",
+        requirement("REQ-999", parent),
+        requirement("REQ-1000", parent),
+        requirement(
+            "REQ-001",
+            &format!(
+                "      refines: {refines}\n      dependsOn: {depends_on}\n      \
+                 usesTerm: {uses_term}\n"
+            )
+        ),
+    )
+}
+
+/// A workspace holding `unordered.yaml`, whose four ID arrays are each out
+/// of order, and `ordered.yaml`, whose arrays are in order: by number, so
+/// REQ-999 before REQ-1000, and with sections before requirements in
+/// `dependsOn`.
+fn ordering() -> Workspace {
+    let workspace = Workspace::new();
+    workspace
+        .file(
+            "unordered.yaml",
+            referencing(
+                "[TERM-002, TERM-001]",
+                "[REQ-1000, REQ-999]",
+                "[REQ-999, SEC-001]",
+                "[TERM-002, TERM-001]",
+            ),
+        )
+        .file(
+            "ordered.yaml",
+            referencing(
+                "[TERM-001, TERM-002]",
+                "[REQ-999, REQ-1000]",
+                "[SEC-001, SEC-002, REQ-999, REQ-1000]",
+                "[TERM-001, TERM-002]",
+            ),
+        );
+    workspace
+}
+
+#[test]
+fn vet_reports_references_out_of_id_order() {
+    assert_cmd_snapshot!(ordering().slcr(&["vet", "unordered.yaml", "ordered.yaml"]));
+}
+
+#[test]
+fn vet_reports_references_out_of_id_order_in_json() {
+    let args = ["vet", "--format", "json", "unordered.yaml", "ordered.yaml"];
+    assert_cmd_snapshot!(ordering().slcr(&args));
+}
+
 /// A project kept outside its root, as a desktop application keeps one:
 /// `app` holds [validated]'s files and validators for `src`, and `repo`,
 /// the project root, holds a `src` directory.

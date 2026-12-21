@@ -1,0 +1,80 @@
+---
+source: tests/cli/vet.rs
+info:
+  program: slcr
+  args:
+    - vet
+    - "--format"
+    - json
+    - unordered.yaml
+    - ordered.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+{
+  "passed": false,
+  "files": [
+    {
+      "path": "unordered.yaml",
+      "passed": false,
+      "violations": 4,
+      "warnings": 0,
+      "findings": [
+        {
+          "code": "reference-out-of-order",
+          "from": "SEC-001",
+          "relation": "usesTerm",
+          "to": "TERM-001",
+          "previous": "TERM-002",
+          "severity": "error",
+          "message": "SEC-001 lists TERM-001 after TERM-002 in `usesTerm`; references must be serialized in ID order",
+          "help": "list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements"
+        },
+        {
+          "code": "reference-out-of-order",
+          "from": "REQ-001",
+          "relation": "refines",
+          "to": "REQ-999",
+          "previous": "REQ-1000",
+          "severity": "error",
+          "message": "REQ-001 lists REQ-999 after REQ-1000 in `refines`; references must be serialized in ID order",
+          "help": "list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements"
+        },
+        {
+          "code": "reference-out-of-order",
+          "from": "REQ-001",
+          "relation": "dependsOn",
+          "to": "SEC-001",
+          "previous": "REQ-999",
+          "severity": "error",
+          "message": "REQ-001 lists SEC-001 after REQ-999 in `dependsOn`; references must be serialized in ID order",
+          "help": "list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements"
+        },
+        {
+          "code": "reference-out-of-order",
+          "from": "REQ-001",
+          "relation": "usesTerm",
+          "to": "TERM-001",
+          "previous": "TERM-002",
+          "severity": "error",
+          "message": "REQ-001 lists TERM-001 after TERM-002 in `usesTerm`; references must be serialized in ID order",
+          "help": "list the IDs in ascending order, by number; in `dependsOn`, sections come before requirements"
+        }
+      ]
+    },
+    {
+      "path": "ordered.yaml",
+      "passed": true,
+      "violations": 0,
+      "warnings": 0,
+      "findings": []
+    }
+  ]
+}
+
+----- stderr -----
+Error:   × vetting failed for 1 of 2 files

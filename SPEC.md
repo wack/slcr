@@ -180,7 +180,7 @@ Given `--slcr-dir DIR`, `slcr init` MUST look for `SLCR.toml` in DIR alone, neve
 
 *Depends on:* [Starts a project](#REQ-007), [Joins an existing project](#REQ-008)
 
-*Terms:* [SLCR directory](#TERM-018), [Project manifest](#TERM-003)
+*Terms:* [Project manifest](#TERM-003), [SLCR directory](#TERM-018)
 
 *Acceptance criteria:*
 
@@ -260,6 +260,7 @@ All of the following must hold:
 - [Vets pinned descriptors](#REQ-018)
 - [Takes the SLCR directory and the project root](#REQ-093)
 - [Reads YAML as the schemas type it](#REQ-084)
+- [Keeps references in ID order](#REQ-118)
 - [vet usage](#REQ-019)
 
 *Terms:* [Finding](#TERM-005)
@@ -464,7 +465,7 @@ In project mode, `slcr vet` MUST take the project's SLCR directory from `--slcr-
 
 *Depends on:* [Vets the project](#REQ-015)
 
-*Terms:* [SLCR directory](#TERM-018), [Project root](#TERM-019), [Validator file](#TERM-007)
+*Terms:* [Validator file](#TERM-007), [SLCR directory](#TERM-018), [Project root](#TERM-019)
 
 *Acceptance criteria:*
 
@@ -509,8 +510,27 @@ With `app/lib/.validators.slcr.toml` and no `repo/lib`, `slcr vet --slcr-dir app
 
 `slcr vet` given YAML files with `formatVersion: 1` and with `title: 2024` reports that each could not be loaded, labeling the value with help that it must be quoted, while the file with `title: "2024"` is `ok`.
 
+<a id="REQ-118"></a>
+#### 1.3.10 Keeps references in ID order
+
+`slcr vet` MUST report as a violation each `refines`, `dependsOn`, or `usesTerm` array, on a requirement or a section, whose IDs are not in ascending ID order, naming the node, the field, and each ID that directly follows a greater one, with the ID it follows. IDs order by number, so `REQ-999` comes before `REQ-1000`, and in `dependsOn` sections come before requirements. It MUST NOT report the order of a term's `aliases`, which stays its author's.
+
+*Rationale:* Canonical form gives each graph one spelling. Were these arrays in any order, two specifications holding the same edges could differ, and a diff that compares them as sets could not rebuild a document exactly. Glossary terms follow the same rule.
+
+*Terms:* [Specification](#TERM-001), [Finding](#TERM-005)
+
+*Acceptance criteria:*
+
+<a id="AC-286"></a>**Reports references out of ID order**
+
+Given a specification whose root section lists `TERM-002` before `TERM-001` in `usesTerm`, and whose requirement lists `REQ-1000` before `REQ-999` in `refines`, a requirement before a section in `dependsOn`, and `TERM-002` before `TERM-001` in `usesTerm`, `slcr vet` reports four violations, each naming its node, its field, and the ID out of place, and exits with status 1. The same specification with those arrays in order, and a term's `aliases` out of alphabetical order, is `ok`.
+
+<a id="AC-287"></a>**Reports references out of ID order in JSON**
+
+`slcr vet --format json` reports the same four violations, each with the `code` `reference-out-of-order`, the node in `from`, the field in `relation`, the ID out of place in `to`, and the ID it follows in `previous`.
+
 <a id="REQ-019"></a>
-#### 1.3.10 vet usage
+#### 1.3.11 vet usage
 
 `slcr vet` MUST take any number of FILEs, MUST reject a `--format` other than `human` or `json`, and MUST describe itself, its arguments, and its options when given `--help`.
 
@@ -2174,14 +2194,14 @@ All of the following must hold:
 - [Creates a project kept anywhere](#REQ-104)
 - [Manages tools as tools does](#REQ-105)
 
-*Terms:* [SLCR directory](#TERM-018), [Project root](#TERM-019), [Descriptor store](#TERM-009)
+*Terms:* [Descriptor store](#TERM-009), [SLCR directory](#TERM-018), [Project root](#TERM-019)
 
 <a id="REQ-097"></a>
 #### 3.2.1 Vets a project kept anywhere
 
 The library MUST vet a project given its SLCR directory, its project root, and a descriptor store, including its validator files and the descriptors its tools pin, and MUST report what it finds in the JSON document `slcr vet --format json --project-root ROOT` writes when run in the SLCR directory.
 
-*Depends on:* [Takes the SLCR directory and the project root](#REQ-093), [Reports in JSON](#REQ-014), [Vets validator files](#REQ-017), [Vets pinned descriptors](#REQ-018)
+*Depends on:* [Reports in JSON](#REQ-014), [Vets validator files](#REQ-017), [Vets pinned descriptors](#REQ-018), [Takes the SLCR directory and the project root](#REQ-093)
 
 *Acceptance criteria:*
 
@@ -2273,9 +2293,9 @@ Two projects checked at once, from a working directory inside neither, each retu
 
 The library MUST create a specification in an SLCR directory its caller names, and, when that directory holds no `SLCR.toml`, the manifest that lists it, writing what `slcr init --slcr-dir` writes for the same name and title. It MUST NOT overwrite a file or create a directory, and creates both files or neither.
 
-*Depends on:* [Takes the SLCR directory](#REQ-103), [Never overwrites](#REQ-009)
+*Depends on:* [Never overwrites](#REQ-009), [Takes the SLCR directory](#REQ-103)
 
-*Terms:* [SLCR directory](#TERM-018), [Project manifest](#TERM-003)
+*Terms:* [Project manifest](#TERM-003), [SLCR directory](#TERM-018)
 
 *Acceptance criteria:*
 
@@ -2292,7 +2312,7 @@ The library MUST declare a tool from a source, update a declared tool, and remov
 
 *Depends on:* [Declares and installs a descriptor](#REQ-043), [Never replaces a declared tool](#REQ-044), [Accepts only a sound descriptor from a trusted source](#REQ-045), [Re-fetches and re-pins](#REQ-048), [Changes nothing on failure](#REQ-050), [Removes the entry](#REQ-058), [Takes the SLCR directory](#REQ-095)
 
-*Terms:* [Tool](#TERM-014), [Descriptor store](#TERM-009)
+*Terms:* [Descriptor store](#TERM-009), [Tool](#TERM-014)
 
 *Acceptance criteria:*
 
@@ -2380,7 +2400,7 @@ For samples of each of these strings that are valid, malformed, in another spell
 
 The results the library returns for creating a project, and for declaring, updating, removing, and installing tools, MUST serialize as JSON objects with camelCase keys, naming the manifest or specification as the path its status line shows and the other fields that line names, and MUST each have a schema that describes them.
 
-*Depends on:* [Creates a project kept anywhere](#REQ-104), [Manages tools as tools does](#REQ-105), [Installs descriptors only when asked](#REQ-098)
+*Depends on:* [Installs descriptors only when asked](#REQ-098), [Creates a project kept anywhere](#REQ-104), [Manages tools as tools does](#REQ-105)
 
 *Acceptance criteria:*
 

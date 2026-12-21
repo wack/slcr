@@ -313,6 +313,34 @@ expression: "pretty(&schema_of::<vet::Report<'static>>())"
                 "previous"
               ],
               "type": "object"
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": "reference-out-of-order",
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "previous": {
+                  "type": "string"
+                },
+                "relation": {
+                  "$ref": "#/$defs/Relation"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "from",
+                "relation",
+                "to",
+                "previous"
+              ],
+              "type": "object"
             }
           ]
         },

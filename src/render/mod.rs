@@ -818,7 +818,8 @@ mod tests {
                     requirement["refinement"] = json!("AND");
                 }
                 if level + 1 == LENGTH && chain > 0 {
-                    refines.push(json!(format!("REQ-{:03}", id(chain - 1, 0))));
+                    // The previous chain's IDs are smaller, so it comes first.
+                    refines.insert(0, json!(format!("REQ-{:03}", id(chain - 1, 0))));
                 }
                 if level == 0 && chain + 1 < CHAINS {
                     // The next chain's deepest requirement refines this one.
@@ -1268,7 +1269,7 @@ mod tests {
                     json!({
                         "refinement": "AND",
                         "children": [
-                            with(requirement(2, "Both"), json!({ "refines": ["REQ-003", "REQ-001"] })),
+                            with(requirement(2, "Both"), json!({ "refines": ["REQ-001", "REQ-003"] })),
                             with(requirement(4, "Other only"), json!({ "refines": ["REQ-003"] })),
                             with(requirement(5, "Parent only"), json!({ "refines": ["REQ-001"] })),
                         ]
@@ -1319,14 +1320,14 @@ mod tests {
                 with(
                     requirement(2, "Controller"),
                     json!({
-                        "dependsOn": ["REQ-001", "SEC-900", "SEC-002"]
+                        "dependsOn": ["SEC-002", "SEC-900", "REQ-001"]
                     })
                 ),
             ]),
             json!([]),
         );
         assert!(document(&graph).contains(
-            "*Depends on:* [Table](#REQ-001), [Glossary](#SEC-900), [Models](#SEC-002)\n"
+            "*Depends on:* [Models](#SEC-002), [Glossary](#SEC-900), [Table](#REQ-001)\n"
         ));
     }
 
@@ -1337,7 +1338,7 @@ mod tests {
                 section(2, "Models"),
                 json!({
                     "body": "Persistence assumptions.",
-                    "usesTerm": ["TERM-002", "TERM-001"],
+                    "usesTerm": ["TERM-001", "TERM-002"],
                     "children": [requirement(1, "Table")]
                 })
             )]),
@@ -1350,7 +1351,7 @@ mod tests {
              \n\
              Persistence assumptions.\n\
              \n\
-             *Terms:* [Table](#TERM-002), [Row](#TERM-001)\n\
+             *Terms:* [Row](#TERM-001), [Table](#TERM-002)\n\
              \n\
              <a id=\"REQ-001\"></a>\n\
              ### 1.1 Table\n\

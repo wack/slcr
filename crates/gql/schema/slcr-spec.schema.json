@@ -195,6 +195,7 @@
     "refines is acyclic; dependsOn is acyclic.",
     "refinement is present if and only if at least one requirement refines this one.",
     "Glossary terms are serialized in ID order.",
+    "The IDs in each refines, dependsOn, and usesTerm are serialized in ascending ID order; in dependsOn, sections come before requirements.",
     "A requirement's body contains its modality keyword (warning).",
     "An AND requirement whose refining children are all MAY is vacuously satisfied (warning)."
   ]

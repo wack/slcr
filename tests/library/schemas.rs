@@ -453,6 +453,20 @@ fn findings() -> Vec<Value> {
             &[leaf("REQ-001", "It MUST work.")],
             &["TERM-002", "TERM-001"],
         ),
+        demo(
+            &[
+                ("REQ-001", "MUST", Some("AND"), &[], "It MUST work."),
+                ("REQ-002", "MUST", Some("AND"), &[], "It MUST work."),
+                (
+                    "REQ-003",
+                    "MUST",
+                    None,
+                    &["REQ-002", "REQ-001"],
+                    "It MUST work.",
+                ),
+            ],
+            &[],
+        ),
         demo(&[leaf("REQ-001", "It works.")], &[]),
         demo(
             &[
@@ -569,7 +583,7 @@ fn the_vet_report_schema_accepts_every_finding_and_problem_the_library_reports()
     // Each code the schema knows is written by a real run, or the library.
     let known = codes_in(&schema);
     let written = codes(&documents);
-    assert!(known.len() >= 28, "{known:?}");
+    assert!(known.len() >= 29, "{known:?}");
     let missing: Vec<_> = known.difference(&written).collect();
     assert!(missing.is_empty(), "no document has a {missing:?}");
     let unknown: Vec<_> = written.difference(&known).collect();
@@ -2142,16 +2156,20 @@ type Break = fn(&mut Value);
 // The schema describes a document's grammar and nothing more. The
 // invariants of vetting relate one node to another (every reference names
 // a node that exists, `refines` and `dependsOn` form no cycle, a
-// requirement has a `refinement` exactly when another one refines it, and
-// the glossary's terms are in ID order), which JSON Schema can't say, so a
+// requirement has a `refinement` exactly when another one refines it, the
+// IDs in `refines`, `dependsOn`, and `usesTerm` and the glossary's terms are
+// in ID order), which JSON Schema can't say, so a
 // document that breaks one is valid to the schema, and vetting is what
 // finds it.
 #[test]
 fn the_spec_document_schema_leaves_the_invariants_to_vetting() {
     let validator = validator(&schema_of::<SlcrRequirementsDocument>());
-    let breaks: [(&str, Break); 4] = [
+    let breaks: [(&str, Break); 5] = [
         ("a dangling reference", |document| {
             document.pointer_mut(CONTROLLER).unwrap()["dependsOn"] = json!(["REQ-099"]);
+        }),
+        ("references out of ID order", |document| {
+            document.pointer_mut(CONTROLLER).unwrap()["dependsOn"] = json!(["REQ-007", "REQ-001"]);
         }),
         ("a cycle", |document| {
             document.pointer_mut(ENDPOINT).unwrap()["refines"] = json!(["REQ-002"]);
