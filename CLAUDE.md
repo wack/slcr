@@ -113,10 +113,8 @@ other than files beside the code, such as a server that stores them or a
 desktop app that keeps each repository's SLCR files in its own data
 directory (spec section "Library"). It does what the CLI does, through the
 same code, and never anything of its own: a change to how the CLI reads,
-vets, renders, slices, queries, inits, installs, manages tools, or checks
-changes the library with it. The one exception, for now, is `diff`, which
-lands before `slcr diff` (MULTI-2201) and is what that command will write.
-`src/lib.rs` documents the surface; keep it small, and re-export what it
+vets, renders, slices, queries, diffs, inits, installs, manages tools, or
+checks changes the library with it. `src/lib.rs` documents the surface; keep it small, and re-export what it
 needs rather than making modules public wholesale (`spec`, `query`, `vet`,
 `check`, and `diff` are public because their types are the data model or
 the reports).
@@ -134,10 +132,12 @@ the reports).
 - `render`, `slice`, and `query` produce what `slcr render`, `slcr slice`,
   and `slcr query --format json` (`Rows::to_json`) write; `query` takes an
   optional deadline (`SpecGraph::query_until`, see Queries).
-- `diff(base, proposed)` returns a `diff::Diff` (see Diffs); `Diff::added`
-  and `Diff::removed` diff a specification absent on one side. Nothing
-  else makes a `Diff`: it has no public constructor and no `Deserialize`,
-  and the library has no public way to change a document.
+- `diff(base, proposed)` returns a `diff::Diff` (see Diffs), which
+  serializes (`serde_json::to_string_pretty`) as `slcr diff --format json`
+  writes it; `Diff::added` and `Diff::removed` diff a specification absent
+  on one side. Nothing else makes a `Diff`: it has no public constructor
+  and no `Deserialize`, and the library has no public way to change a
+  document.
 - `Manifest::parse` reads `SLCR.toml` text; `Manifest::to_toml` writes it as
   `slcr tools add` writes entries (`insert_tool`). Neither fetches.
 - `check::Report` (`src/check/report.rs`) reads back `slcr check --format
@@ -354,6 +354,25 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   `SliceFailed`, and an ID the file lacks with `UnknownRequirement`. A
   malformed ID is a clap usage error. `--format html` and `--theme` work as
   they do for `render`, through `render::slice_html`.
+- `diff OLD NEW` reports what changed from the specification in OLD to the
+  one in NEW, as `crate::diff` computes it (see Diffs). Both are required,
+  and each is read in the format of its own extension, so one graph in two
+  formats differs in nothing. Each file's findings go to stderr as `vet`
+  reports them; if either breaks an invariant, both are still reported and
+  it fails with `DiffFailed`, naming each that does. It succeeds whether or
+  not the files differ, like `git diff` (no `--exit-code` yet). By default
+  (`--format human`, `src/cli/diff/human.rs`) it writes, in the diff's
+  order, one group per node the edits belong to (an edge to its source, a
+  reorder to the list's parent, `$schema` and `spec.name` to
+  `specification NAME`): a line with the node's ID and title (the
+  proposed document's, else the base's), then each edit indented, with
+  values written whole, a line at a time, the value before on lines
+  starting `-` and the value after on lines starting `+`; places are paths such as `REQ-001.children[2]`, indexed from
+  0 as in the JSON. Two specifications that don't differ write `no
+  difference`. The diff's warnings go to stderr as diagnostics. `--format
+  json` writes the library's document instead, warnings included. It
+  knows nothing about git: two paths is what `git difftool --extcmd`
+  passes.
 - Every `tools` subcommand takes `--slcr-dir DIR` (flattened into each
   subcommand's args, never on `slcr tools` itself) and works on the
   manifest there instead of walking up from the working directory; none
@@ -562,7 +581,8 @@ text). The caller pairs the documents; nodes are matched by ID.
 The worked example of the design is the fixture pair
 `tests/fixtures/todo-api.spec.yaml` and `todo-api.proposed.spec.yaml`,
 whose diff is the golden `tests/fixtures/todo-api.diff.json` (nine edits),
-checked in `tests/library/diff.rs`.
+checked in `tests/library/diff.rs` and against what `slcr diff --format
+json` writes in `tests/cli/diff.rs`.
 
 ## Satisfaction (`src/satisfaction.rs`)
 
@@ -859,7 +879,8 @@ Three layers, all run by `cargo make test` (the doc examples are run by
   binary on the same files and compare bytes. Their validators are in
   `tests/library/.validators.slcr.toml`, with target `library`.
   `main.rs` holds documents, vetting in memory, rendering, querying, and
-  manifests; `diff.rs` the diff of two specifications, named `diff::<test>`;
+  manifests; `diff.rs` the diff of two specifications, compared with `slcr
+  diff --format json`, named `diff::<test>`;
   `projects.rs` holds projects on disk kept apart from their
   code (`app` the SLCR directory, `repo` the project root, a workspace
   store `slcr` run there shares), named `projects::<test>` in validators;
@@ -882,7 +903,7 @@ Three layers, all run by `cargo make test` (the doc examples are run by
 ## CLI snapshot tests (`tests/cli/`)
 
 `tests/cli/main.rs` is the harness; each subcommand has its own module
-(`init.rs`, `render.rs`, `vet.rs`, `check.rs`, `query.rs`, `slice.rs`, `tools.rs`, `version.rs`), and
+(`init.rs`, `render.rs`, `vet.rs`, `check.rs`, `query.rs`, `slice.rs`, `diff.rs`, `tools.rs`, `version.rs`), and
 `global.rs` covers top-level behavior. Snapshots are in `tests/cli/snapshots/`, named
 `cli__<module>__<name>.snap`, and are committed.
 

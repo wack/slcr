@@ -23,6 +23,7 @@ that teaches coding agents to use it.
 - [Quick start](#quick-start)
 - [Commands](#commands)
   - [Querying a spec](#querying-a-spec)
+  - [Reviewing a change to a spec](#reviewing-a-change-to-a-spec)
   - [Reading `check` results](#reading-check-results)
 - [In CI](#in-ci)
 - [Teach your agent SLCR](#teach-your-agent-slcr)
@@ -203,10 +204,11 @@ SPEC.html: rendered todo-api
 | `slcr check` | Run every validator and report which requirements are satisfied |
 | `slcr render` | Render a specification as Markdown, to `SPEC.md` by default, or as a themed HTML page |
 | `slcr query <GQL>` | Run a read-only GQL query over a specification |
+| `slcr diff <OLD> <NEW>` | Report what changed between two revisions of a specification |
 | `slcr tools` | Add, update, install, list, and remove the tools validators run |
 
-Run `slcr <command> --help` for flags. `vet`, `check`, and `query` can emit
-JSON for scripts and agents.
+Run `slcr <command> --help` for flags. `vet`, `check`, `query`, and `diff`
+can emit JSON for scripts and agents.
 
 ### Querying a spec
 
@@ -227,6 +229,40 @@ To find what refines a requirement:
 
 ```bash
 slcr query "MATCH (c:Requirement)-[:REFINES]->(p:Requirement {id: 'REQ-001'}) RETURN c.id, c.title"
+```
+
+### Reviewing a change to a spec
+
+A line diff of a spec misleads: a moved requirement looks like one removed
+and another added, and converting TOML to YAML changes every line. `slcr diff
+OLD NEW` compares the two graphs instead, matching nodes by ID, and reports
+each edit under the node it belongs to:
+
+```console
+$ slcr diff SPEC.slcr.yaml SPEC.proposed.slcr.yaml
+REQ-002 Rejects duplicate titles
+  body changed
+    - The endpoint SHOULD reject an item whose title already exists.
+    + The endpoint MUST reject an item whose title already exists.
+  modality changed
+    - SHOULD
+    + MUST
+
+REQ-003 Deletes an item
+  added at SEC-001.children[2]
+    + body: The endpoint MUST accept DELETE to remove an item.
+    + modality: MUST
+```
+
+Each file is read in the format its extension names, so the same graph in
+two formats reports `no difference`. Like `git diff`, it succeeds whether or
+not the files differ; it fails only when a file can't be read or breaks an
+invariant. A node whose every content field changed gets a warning on
+stderr, since its ID may have been reused. `--format json` writes the typed
+edits as one document. To review a spec across git revisions:
+
+```bash
+git difftool --no-prompt --extcmd 'slcr diff' HEAD~1 -- SPEC.slcr.yaml
 ```
 
 ### Reading `check` results

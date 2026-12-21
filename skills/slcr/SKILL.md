@@ -80,6 +80,7 @@ Here's an overview so you know what to ask about. Confirm the details with
 | `slcr check` | Run every validator and report whether each requirement is satisfied. Vets the project first. |
 | `slcr render [FILE]` | Regenerate the Markdown rendering (by default `SPEC.slcr.toml` → `SPEC.md`). |
 | `slcr query QUERY [FILE]` | Run a read-only GQL query against a spec: find IDs, edges, and gaps. |
+| `slcr diff OLD NEW` | Report what changed between two revisions of a spec, as edits matched by ID (`--format json` for the typed edits). |
 | `slcr tools ...` | Declare, pin, install, and inspect the external tools that validators run. |
 
 Two words have fixed meanings here. **vet** means "is it well-formed?" (like
@@ -152,6 +153,14 @@ After every edit:
 3. When behavior changes, update the requirement, its acceptance criteria,
    the code, and its validators together, so `slcr check` keeps proving what
    the spec says.
+4. Review what you changed with `slcr diff OLD NEW`, which compares the two
+   graphs rather than their lines: a moved requirement is one move, not a
+   removal and an addition. Save the spec as it was first (for example,
+   `git show HEAD:SPEC.slcr.toml > /tmp/SPEC.old.slcr.toml`, keeping the
+   extension, which names the format), or run `git difftool --no-prompt
+   --extcmd 'slcr diff' -- SPEC.slcr.toml`. A warning that every content
+   field of a node changed means you probably reused its ID for something
+   else: give the new node the next free ID instead.
 
 ### Prove requirements with validators
 
