@@ -581,8 +581,10 @@ fn refinement_presence(requirements: &[&Requirement]) -> Vec<Violation> {
 
 /// The IDs in every `refines`, `dependsOn`, and `usesTerm` are serialized in
 /// ascending ID order, so a node's edges have one spelling. Reported in
-/// document order, as [term_order] reports terms: each ID that follows a
-/// greater one. Grammar already rejects an ID repeated in one array.
+/// document order, as [term_order] reports terms: each ID whose immediate
+/// predecessor in its array is greater, naming that predecessor as
+/// `previous`. Grammar already rejects an ID repeated in one array, so
+/// neighbours are never equal.
 fn reference_order(graph: &SlcrRequirementsDocument) -> Vec<Violation> {
     fn check<T: Display + Ord>(
         from: &dyn Display,
@@ -1222,19 +1224,62 @@ mod tests {
         );
     }
 
+    /// An ID is out of place when the ID just before it is greater, and
+    /// `previous` names that ID: each inversion of neighbours is reported
+    /// once, in array order, as [term_order] reports glossary terms. An ID
+    /// that follows a greater one only further back is not reported again.
     #[test]
-    fn each_reference_after_a_greater_one_is_reported() {
-        let mut one = req("REQ-001", "It MUST work.", "MUST");
-        one["usesTerm"] = json!(["TERM-003", "TERM-001", "TERM-002"]);
-        let terms = vec![term("TERM-001"), term("TERM-002"), term("TERM-003")];
+    fn each_id_that_follows_a_greater_neighbour_is_reported() {
+        let terms = || vec![term("TERM-001"), term("TERM-002"), term("TERM-003")];
+        let uses = |ids: [&str; 3]| {
+            let mut one = req("REQ-001", "It MUST work.", "MUST");
+            one["usesTerm"] = json!(ids);
+            graph(vec![one], terms())
+        };
+        let uses_term = |to, previous| out_of_order("REQ-001", Relation::UsesTerm, to, previous);
+
+        // Descending: every ID after the first is out of place.
         assert_eq!(
-            violations(graph(vec![one], terms)),
-            [out_of_order(
-                "REQ-001",
-                Relation::UsesTerm,
-                "TERM-001",
-                "TERM-003"
-            )]
+            violations(uses(["TERM-003", "TERM-002", "TERM-001"])),
+            [
+                uses_term("TERM-002", "TERM-003"),
+                uses_term("TERM-001", "TERM-002"),
+            ]
+        );
+        // TERM-002 follows TERM-001, which is smaller, so only TERM-001 is
+        // out of place, though TERM-003 precedes TERM-002 too.
+        assert_eq!(
+            violations(uses(["TERM-003", "TERM-001", "TERM-002"])),
+            [uses_term("TERM-001", "TERM-003")]
+        );
+
+        // Glossary terms out of order are reported the same way.
+        let term_out_of_order = |term, previous| Violation::TermOutOfOrder {
+            term: TermId::new(term),
+            previous: TermId::new(previous),
+        };
+        let glossary = |ids: [&str; 3]| graph(vec![], ids.map(term).to_vec());
+        assert_eq!(
+            violations(glossary(["TERM-003", "TERM-002", "TERM-001"])),
+            [term_out_of_order(2, 3), term_out_of_order(1, 2)]
+        );
+        assert_eq!(
+            violations(glossary(["TERM-003", "TERM-001", "TERM-002"])),
+            [term_out_of_order(1, 3)]
+        );
+    }
+
+    #[test]
+    fn a_repeated_reference_is_a_grammar_error() {
+        let mut one = req("REQ-001", "It MUST work.", "MUST");
+        one["usesTerm"] = json!(["TERM-001", "TERM-001"]);
+        let value = graph(vec![one], vec![term("TERM-001")]);
+        let error = serde_json::from_value::<UnvettedDocument>(value).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("`TERM-001` appears more than once in a set"),
+            "{error}"
         );
     }
 

@@ -513,7 +513,7 @@ With `app/lib/.validators.slcr.toml` and no `repo/lib`, `slcr vet --slcr-dir app
 <a id="REQ-118"></a>
 #### 1.3.10 Keeps references in ID order
 
-`slcr vet` MUST report as a violation each `refines`, `dependsOn`, or `usesTerm` array, on a requirement or a section, whose IDs are not in ascending ID order, naming the node, the field, and each ID that follows a greater one. IDs order by number, so `REQ-999` comes before `REQ-1000`, and in `dependsOn` sections come before requirements. It MUST NOT report the order of a term's `aliases`, which stays its author's.
+`slcr vet` MUST report as a violation each `refines`, `dependsOn`, or `usesTerm` array, on a requirement or a section, whose IDs are not in ascending ID order, naming the node, the field, and each ID that directly follows a greater one, with the ID it follows. IDs order by number, so `REQ-999` comes before `REQ-1000`, and in `dependsOn` sections come before requirements. It MUST NOT report the order of a term's `aliases`, which stays its author's.
 
 *Rationale:* Canonical form gives each graph one spelling. Were these arrays in any order, two specifications holding the same edges could differ, and a diff that compares them as sets could not rebuild a document exactly. Glossary terms follow the same rule.
 
