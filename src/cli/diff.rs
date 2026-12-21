@@ -32,12 +32,13 @@ pub struct DiffArgs {
 /// How `slcr diff` reports what changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
 pub enum OutputFormat {
-    /// Each changed node under its ID and title, with its edits, on
-    /// stdout, and the diff's warnings on stderr.
+    /// For reading: each changed node under its ID and title, with its
+    /// edits, on stdout, and the diff's warnings on stderr. Control
+    /// characters in the text are written as escapes.
     #[default]
     Human,
-    /// The diff as one JSON document on stdout: its edits and its
-    /// warnings.
+    /// The diff as one JSON document on stdout: its edits, with every
+    /// value exactly as the files hold it, and its warnings.
     Json,
 }
 

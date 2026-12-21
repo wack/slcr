@@ -1148,7 +1148,7 @@ All of the following must hold:
 - [Reads each file in its own format](#REQ-123)
 - [Diffs only sound specifications](#REQ-124)
 - [Warns about a suspected ID reuse](#REQ-125)
-- [Writes text as it is](#REQ-128)
+- [Writes text a terminal shows](#REQ-128)
 - [Reports in JSON](#REQ-126)
 - [diff usage](#REQ-127)
 
@@ -1249,11 +1249,11 @@ A NEW file in TOML with an unclosed table header fails, with the parse error on 
 Rewriting both the title and the body of the canon example's REQ-003 is reported as two field changes, with a warning on stderr that REQ-003's ID may have been reused, and exit status 0.
 
 <a id="REQ-128"></a>
-#### 1.7.5 Writes text as it is
+#### 1.7.5 Writes text a terminal shows
 
-`slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it, and so that a value that changed never looks the same before and after: by default, each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line; and should the lines of a changed value before and after still be the same, each backslash of both MUST be written as `\\` too.
+By default, `slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it: each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line. Within one changed field, the lines of the value before and of the value after MUST differ: should they still be the same, each backslash of both MUST be written as `\\` too. This output is for reading, not an exact encoding of the values, since two different changes can be written alike; `--format json` MUST hold them exactly.
 
-*Rationale:* A specification can come from anyone, and its prose is written to a terminal. An escape sequence in a title could clear the screen or rewrite the lines around it, and a change that only adds a line break or a carriage return would otherwise print as two identical lines, hiding a difference the diff reported.
+*Rationale:* A specification can come from anyone, and its prose is written to a terminal. An escape sequence in a title could clear the screen or rewrite the lines around it, and a change that only adds a line break or a carriage return would otherwise print as two identical lines, hiding a difference the diff reported. Doubling every backslash would make the output exact, but garble the ordinary prose that holds one, so it is done only when a field's lines would otherwise look alike.
 
 *Acceptance criteria:*
 
@@ -1263,7 +1263,7 @@ A revision of the canon example whose REQ-003 title holds an escape character an
 
 <a id="AC-323"></a>**Never writes a changed value alike**
 
-A body that gains only a final line break is reported with `\n` at the end of its new line, and a body whose escape character becomes the text `\u{1b}` is reported with each backslash doubled, so that its lines before and after differ.
+A body that gains only a final line break is reported with `\n` at the end of its new line, and a body whose escape character becomes the text `\u{1b}` is reported with each backslash of both values doubled, so that the field's lines before and after differ.
 
 <a id="REQ-126"></a>
 #### 1.7.6 Reports in JSON

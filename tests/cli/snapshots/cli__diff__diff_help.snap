@@ -28,8 +28,8 @@ Options:
           How to report what changed
 
           Possible values:
-          - human: Each changed node under its ID and title, with its edits, on stdout, and the diff's warnings on stderr
-          - json:  The diff as one JSON document on stdout: its edits and its warnings
+          - human: For reading: each changed node under its ID and title, with its edits, on stdout, and the diff's warnings on stderr. Control characters in the text are written as escapes
+          - json:  The diff as one JSON document on stdout: its edits, with every value exactly as the files hold it, and its warnings
           
           [default: human]
 

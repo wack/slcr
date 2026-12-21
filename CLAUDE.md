@@ -374,8 +374,11 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   control character but a line break, and every bidirectional formatting
   character, as `\r`, `\t`, or `\u{1b}`; a value's final line break is
   written as `\n`; and a changed value whose lines would still look alike
-  is written again with each backslash as `\\`, so a difference the diff
-  reports is never hidden. Two specifications that don't differ write `no
+  is written again with each backslash as `\\`, so the `-` and `+` blocks
+  of one field always differ. Backslashes are doubled only then, so the
+  human output is for reading, not an exact encoding: two different
+  changes can print alike, and `--format json` is the exact form. Two
+  specifications that don't differ write `no
   difference`. The diff's warnings go to stderr as diagnostics. `--format
   json` writes the library's document instead, warnings included. It
   knows nothing about git: two paths is what `git difftool --extcmd`

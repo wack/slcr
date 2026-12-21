@@ -6,13 +6,17 @@
 //! written in full, a line at a time: a line of the value before starts
 //! with `-`, and a line of the value after with `+`.
 //!
-//! Specification text is written so that a terminal can't act on it, and
-//! so that values that differ never look alike: a control character other
-//! than a line break, and a bidirectional formatting character, is written
-//! as an escape (`\r`, `\t`, or `\u{1b}`), and a value's final line break
-//! as `\n` at the end of its last line. Should a changed value still look
-//! the same before and after, which only a backslash in it can cause, each
-//! backslash of both is written as `\\` too.
+//! Specification text is written so that a terminal shows it rather than
+//! acts on it: a control character other than a line break, and a
+//! bidirectional formatting character, is written as an escape (`\r`,
+//! `\t`, or `\u{1b}`), and a value's final line break as `\n` at the end
+//! of its last line. Within one changed field, the value before and the
+//! value after are always written differently: should their lines still
+//! be the same, which only a backslash in them can cause, each backslash
+//! of both is written as `\\` too. Backslashes are doubled only then, so
+//! as not to garble ordinary prose, and so the report is for reading, not
+//! an exact encoding of the values: two different changes can be written
+//! alike. `--format json` holds the values exactly.
 
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -307,7 +311,7 @@ impl Out {
 
 /// The lines `value` is written as: split at each line break and each
 /// [escape]d, with a final line break written as `\n` at the end of the
-/// last line, so that it is never lost.
+/// last line, so that it is never dropped.
 fn lines(value: &str, backslashes: bool) -> Vec<String> {
     let (text, final_break) = match value.strip_suffix('\n') {
         Some(text) => (text, true),
@@ -326,7 +330,9 @@ fn lines(value: &str, backslashes: bool) -> Vec<String> {
 /// `text`, with each control character and each bidirectional formatting
 /// character written as an escape, `\n`, `\r`, `\t`, or one such as
 /// `\u{1b}`, so that a terminal shows it rather than acting on it, and each
-/// backslash written as `\\` if `backslashes`.
+/// backslash written as `\\` if `backslashes`. Without `backslashes`, an
+/// escape can't be told from the same text typed in the value: the result
+/// is for reading, not for decoding.
 fn escape(text: &str, backslashes: bool) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.chars() {

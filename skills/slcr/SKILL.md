@@ -80,7 +80,7 @@ Here's an overview so you know what to ask about. Confirm the details with
 | `slcr check` | Run every validator and report whether each requirement is satisfied. Vets the project first. |
 | `slcr render [FILE]` | Regenerate the Markdown rendering (by default `SPEC.slcr.toml` → `SPEC.md`). |
 | `slcr query QUERY [FILE]` | Run a read-only GQL query against a spec: find IDs, edges, and gaps. |
-| `slcr diff OLD NEW` | Report what changed between two revisions of a spec, as edits matched by ID (`--format json` for the typed edits). |
+| `slcr diff OLD NEW` | Report what changed between two revisions of a spec, as edits matched by ID (`--format json` for the typed edits, with exact values). |
 | `slcr tools ...` | Declare, pin, install, and inspect the external tools that validators run. |
 
 Two words have fixed meanings here. **vet** means "is it well-formed?" (like

@@ -258,8 +258,10 @@ Each file is read in the format its extension names, so the same graph in
 two formats reports `no difference`. Like `git diff`, it succeeds whether or
 not the files differ; it fails only when a file can't be read or breaks an
 invariant. A node whose every content field changed gets a warning on
-stderr, since its ID may have been reused. `--format json` writes the typed
-edits as one document. To review a spec across git revisions:
+stderr, since its ID may have been reused. The report is for reading:
+control characters in the text are written as escapes, such as `\u{1b}`.
+`--format json` writes the typed edits as one document, with every value
+exactly as the files hold it. To review a spec across git revisions:
 
 ```bash
 git difftool --no-prompt --extcmd 'slcr diff' HEAD~1 -- SPEC.slcr.yaml
