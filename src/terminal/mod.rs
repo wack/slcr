@@ -348,9 +348,35 @@ Error:
  1 │ key
  2 │ value
    · ──┬──
-   ·   ╰── label\nforged: ok\t\u{2028}
+   ·   ╰── label; forged: ok\t\u{2028}
    ╰────
   help: help\nforged: ok\t\u{2028}
+"#
+        );
+    }
+
+    #[test]
+    fn a_parser_s_message_is_shown_on_one_line_and_kept_as_it_is() {
+        let error = crate::Format::Toml
+            .parse::<toml::Value>(
+                std::path::Path::new("garbled.toml"),
+                "formatVersion = \"1\"\n[spec\nname = \"todo-api\"\n".to_owned(),
+            )
+            .unwrap_err();
+        let message = "invalid table header\nexpected `.`, `]`";
+        assert_eq!(error.message(), message);
+        let labels: Vec<_> = error.labels().unwrap().collect();
+        assert_eq!(labels[0].label(), Some(message));
+        assert_eq!(
+            without_links(&error),
+            r#"  × could not parse garbled.toml as TOML
+   ╭─[garbled.toml:2:6]
+ 1 │ formatVersion = "1"
+ 2 │ [spec
+   ·      ┬
+   ·      ╰── invalid table header; expected `.`, `]`
+ 3 │ name = "todo-api"
+   ╰────
 "#
         );
     }

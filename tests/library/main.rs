@@ -152,6 +152,30 @@ fn files_vet_as_slcr_vet_reports_them() {
 }
 
 #[test]
+fn a_parser_s_message_is_kept_as_it_wrote_it() {
+    let source = "formatVersion = \"1\"\n[spec\nname = \"todo-api\"\n";
+    let message = "invalid table header\nexpected `.`, `]`";
+    let error = Format::Toml
+        .parse::<UnvettedDocument>(Path::new("garbled.toml"), source.to_owned())
+        .unwrap_err();
+    assert_eq!(error.message(), message);
+    let labels: Vec<_> = miette::Diagnostic::labels(&error).unwrap().collect();
+    assert_eq!(labels.len(), 1);
+    assert_eq!(labels[0].label(), Some(message));
+    let (outcome, _) = vet::source("garbled.toml", Format::Toml, source.to_owned());
+    let library = vet::json(None, &[outcome], false) + "\n";
+    assert!(
+        library.contains(r#""message": "invalid table header\nexpected `.`, `]`","#),
+        "{library}"
+    );
+    let dir = directory(&[("garbled.toml", source)]);
+    assert_eq!(
+        library,
+        slcr(dir.path(), &["vet", "--format", "json", "garbled.toml"])
+    );
+}
+
+#[test]
 fn a_document_already_read_vets_as_its_source_does() {
     let document = unvetted(&TODO_API_YAML.replace("The endpoint MUST", "The endpoint"));
     let (from_source, _) = vet::source(

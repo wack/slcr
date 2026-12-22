@@ -452,9 +452,12 @@ constructs a per-command struct from `src/cli/` and calls its synchronous
   list`). Every diagnostic goes through `terminal::diagnostic::Escaped`, a
   copy with message, help, code, URL, labels, causes, related
   diagnostics, and the source's name escaped on one line (so never put a
-  line break in a help or message: it shows as `\n`), and the source
+  line break in a help or message: it shows as `\n`; a label's lines,
+  such as a TOML parse error's, are joined with `; `), and the source
   escaped as a block, labels remapped into it, so miette's own colors
-  survive; the error hook renders through it too. Log fields are escaped
+  survive; the error hook renders through it too. Escape only there,
+  never in the value itself: a `ParseError`, a finding, and anything
+  JSON or the library hands back keep their text as it is. Log fields are escaped
   on one line by the logger's field formatter (`logging::write_field`).
   `write_document`/`write_document_line` (TSV, Markdown, HTML) and
   `write_json`/`write_json_line` (every `--format json`) are exact unless

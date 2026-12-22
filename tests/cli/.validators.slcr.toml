@@ -1889,3 +1889,15 @@ requirement = "slcr/REQ-129"
 criterion = "AC-333"
 tool = "cargo-insta"
 with = { target = "cli", test = "check::check_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-335"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_json_keeps_a_parser_s_message_as_it_wrote_it" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-335"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_new_file_it_cannot_parse" }

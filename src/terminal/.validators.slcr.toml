@@ -77,3 +77,9 @@ requirement = "slcr/REQ-129"
 criterion = "AC-334"
 tool = "cargo-nextest-lib"
 with = { test = "terminal::escape::tests::every_bidirectional_formatting_character_is_escaped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-335"
+tool = "cargo-nextest-lib"
+with = { test = "terminal::tests::a_parser_s_message_is_shown_on_one_line_and_kept_as_it_is" }

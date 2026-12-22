@@ -110,6 +110,10 @@ fn with_raw_control_characters() -> String {
     TODO_API_TOML.replace(title, "title = \"GET reads\u{1b}[2J an\u{202e} item\"")
 }
 
+/// A TOML file whose malformed table header the TOML parser reports with a
+/// message of two lines.
+const GARBLED_TOML: &str = "formatVersion = \"1\"\n[spec\nname = \"todo-api\"\n";
+
 /// A specification's file name with a line break in it, which would forge
 /// a status line saying another file is fine if it weren't escaped.
 const FORGED: &str = "forged.slcr.toml: ok\ntrusted.slcr.toml";

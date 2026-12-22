@@ -8,7 +8,8 @@
 //! instead, before it is rendered: it is a copy of the diagnostic with
 //! its message, help, code, URL, labels, causes, related diagnostics, and
 //! the source's name each escaped on one line ([one_line]), so that a line
-//! break from a file in them can't forge a line, and the source it quotes
+//! break from a file in them can't forge a line, except that a label's
+//! lines are joined with `; ` ([label_text]), and the source it quotes
 //! escaped keeping its own line breaks and tabs, with its labels moved to
 //! where their text is in the escaped source. A diagnostic with nothing to
 //! escape renders exactly as it did.
@@ -139,7 +140,7 @@ impl Source {
     fn label(&self, label: &LabeledSpan) -> LabeledSpan {
         let start = self.offsets.offset(label.offset());
         let end = self.offsets.offset(label.offset() + label.len());
-        let text = label.label().map(|text| one_line(text).into_owned());
+        let text = label.label().map(label_text);
         let span = SourceSpan::from(start..end);
         if label.primary() {
             LabeledSpan::new_primary_with_span(text, span)
@@ -147,6 +148,16 @@ impl Source {
             LabeledSpan::new_with_span(text, span)
         }
     }
+}
+
+/// A label's `text`, as written for a terminal, on one line: each of its
+/// lines escaped on one line, and the lines joined with `; `. A parser
+/// lays its message out on several lines (TOML's says what it expected on
+/// a line of its own), which a diagnostic's label shows as they read. The
+/// diagnostic itself, and so everything that reads it, such as
+/// `slcr vet --format json` and the library, keeps the text as it is.
+fn label_text(text: &str) -> String {
+    text.lines().map(one_line).collect::<Vec<_>>().join("; ")
 }
 
 /// `text`, as written for a terminal, on one line.
