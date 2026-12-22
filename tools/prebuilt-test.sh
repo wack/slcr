@@ -38,7 +38,7 @@ root=$(dirname -- "$tools")
 self="$tools/prebuilt-test.sh"
 
 die() {
-    echo "prebuilt-test: $*" >&2
+    printf 'prebuilt-test: %s\n' "$*" >&2
     exit 1
 }
 
@@ -62,16 +62,23 @@ metadata="$dir/cargo-metadata.json"
 bin="$target/debug/slcr"
 bin_ref="$dir/slcr.mtime"
 
-# Prints the build's inputs, relative to the root and sorted: the files
-# git lists that exist. Fails if git does.
+# Prints the build's inputs, relative to the root, each with a leading
+# `./` so that none reads as an option, and sorted: the files git lists
+# that exist. Fails if git does, or if git quotes a name (one holding `"`,
+# `\`, a tab, or a newline), which would be read wrong.
 inputs() {
     names=$(cd "$root" && git -c core.quotePath=false ls-files --cached --others --exclude-standard) ||
         return
+    quoted=$(printf '%s\n' "$names" | sed -n '/^"/{p;q;}')
+    if [ -n "$quoted" ]; then
+        printf 'prebuilt-test: git quotes the name %s, which this can'\''t read; rename it, or have git ignore it\n' "$quoted" >&2
+        return 1
+    fi
     printf '%s\n' "$names" | (
         cd "$root" &&
             while IFS= read -r name; do
-                if [ -e "$name" ]; then
-                    printf '%s\n' "$name"
+                if [ -e "./$name" ]; then
+                    printf './%s\n' "$name"
                 fi
             done
     ) | LC_ALL=C sort -u
@@ -102,7 +109,7 @@ stale_reason() {
         return
     fi
     if [ -n "$newer" ]; then
-        echo "$newer" | sed -n '1s/^/a file changed since the last build: /p'
+        printf '%s\n' "$newer" | sed -n '1s/^/a file changed since the last build: /p'
         return
     fi
     [ "$(sed -n 1p "$stamp")" = ok ] || return 0
@@ -167,8 +174,9 @@ mkdir -p "$dir"
 # lock so that only one validator builds at a time, or, while another
 # holds the lock, wait for it. The lock is flock(2)'s, through perl,
 # which macOS and Linux both have (macOS has no flock(1)): the kernel
-# releases it when its holder dies, so a validator killed mid-build, as
-# `slcr check` kills every validator on Ctrl-C, leaves no stale lock.
+# releases it when the builder and every process it started have exited,
+# so a validator killed mid-build, as `slcr check` kills every validator
+# on Ctrl-C, leaves no stale lock.
 builds=0
 while :; do
     reason=$(stale_reason) || die "couldn't tell whether the tests are up to date"
@@ -182,19 +190,27 @@ while :; do
     # Twice, in case a file changed while it built.
     [ "$builds" -lt 2 ] || die "the tests are still out of date after building them: $reason"
     set +e
-    perl -MFcntl=:flock -e '
+    # Only EWOULDBLOCK means another validator holds the lock (75); any
+    # other failure is an error (70). The builder is exec'd with the
+    # locked descriptor, so the lock lives exactly as long as it does.
+    perl -MFcntl=:DEFAULT,:flock -e '
         my $lock = shift;
-        open(my $fh, ">>", $lock) or die "prebuilt-test: can'\''t open $lock: $!\n";
-        flock($fh, LOCK_EX | LOCK_NB) or exit 75;
-        system(@ARGV) == -1 and die "prebuilt-test: can'\''t run sh: $!\n";
-        exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+        my $fail = sub { print STDERR "prebuilt-test: @_\n"; exit 70 };
+        open(my $fh, "+>>", $lock) or $fail->("can'\''t open $lock: $!");
+        unless (flock($fh, LOCK_EX | LOCK_NB)) {
+            exit 75 if $!{EWOULDBLOCK} || $!{EAGAIN};
+            $fail->("can'\''t lock $lock: $!");
+        }
+        my $flags = fcntl($fh, F_GETFD, 0) or $fail->("can'\''t read the flags of $lock: $!");
+        fcntl($fh, F_SETFD, $flags & ~FD_CLOEXEC) or $fail->("can'\''t keep $lock open: $!");
+        exec(@ARGV) or $fail->("can'\''t run sh: $!");
     ' "$dir/lock" sh "$self" --locked-build
     status=$?
     set -e
     case $status in
     0) builds=$((builds + 1)) ;;
     75) sleep 0.5 ;;
-    *) die "building the tests failed (exit $status)" ;;
+    *) die "couldn't build the tests (exit $status)" ;;
     esac
 done
 

@@ -20,7 +20,7 @@ set -eu
 set -f
 
 die() {
-    echo "prebuilt-nextest: $*" >&2
+    printf 'prebuilt-nextest: %s\n' "$*" >&2
     exit 1
 }
 
