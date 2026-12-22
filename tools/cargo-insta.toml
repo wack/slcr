@@ -1,10 +1,10 @@
-# Runs one test of a Rust package's integration test target with
-# `cargo insta test`, so that its insta snapshots are asserted, not
-# written: the validator is green when the test passes and every snapshot
-# it takes matches the committed one.
+# Runs one test of an integration test target of this repository's `slcr`
+# package with `cargo insta test`, so that its insta snapshots are
+# asserted, not written: the validator is green when the test passes and
+# every snapshot it takes matches the committed one.
 formatVersion = "1"
 name = "cargo-insta"
-version = "1.0.0"
+version = "1.1.0"
 
 [validator.schema]
 type = "object"
@@ -22,16 +22,22 @@ minLength = 1
 description = "The test's full path within its target, such as `version::version_prints_the_package_version`. It must match exactly one test."
 
 [invoke]
-# `--check` asserts snapshots without writing `.snap.new` files, so a
-# validator never changes the working tree, and `--unreferenced=ignore`
-# keeps a run of one test from acting on every other test's snapshots,
-# whatever insta's configuration says. Nextest runs the test, since
-# libtest passes when its filter matches nothing; `--exact` and
-# `NEXTEST_NO_TESTS` make a test name that matches no test red. A red
-# validator's report ends with the last lines of its output, so
-# `RUST_BACKTRACE` is off: a backtrace through insta would push out the
-# assertion that failed.
-argv = ["cargo", "insta", "test", "--check", "--unreferenced=ignore",
+# `tools/prebuilt-test.sh` runs `cargo insta` with these arguments once
+# the repository's tests are built, building them first if they are out
+# of date, one validator at a time, and has its nextest runs reuse that
+# build rather than build again: `slcr check` runs validators at once,
+# and every cargo that builds replaces the `slcr` binary the CLI tests
+# spawn, even when nothing changed. `--check` asserts snapshots without
+# writing `.snap.new` files, so a validator never changes the working
+# tree, and `--unreferenced=ignore` keeps a run of one test from acting
+# on every other test's snapshots, whatever insta's configuration says.
+# Nextest runs the test, since libtest passes when its filter matches
+# nothing; `--exact` and `NEXTEST_NO_TESTS` make a test name that
+# matches no test red. A red validator's report ends with the last lines
+# of its output, so `RUST_BACKTRACE` is off: a backtrace through insta
+# would push out the assertion that failed.
+argv = ["sh", "{slcr.project_root}/tools/prebuilt-test.sh",
+        "insta", "test", "--check", "--unreferenced=ignore",
         "--test-runner", "nextest", "--no-test-runner-fallback",
         "--test", "{with.target}", "--", "--exact", "{with.test}"]
 cwd = { nearest = "Cargo.toml" }
