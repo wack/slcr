@@ -133,8 +133,9 @@ build() {
     reason=$(stale_reason) || die "couldn't tell whether the tests are up to date"
     [ -n "$reason" ] || return 0
     echo "prebuilt-test: building the tests with \`--features $features\`, because $reason (log: $log)" >&2
-    # Nothing vouches for the build while it is replaced.
-    rm -f "$stamp"
+    # Nothing vouches for the build while it is replaced. What a builder
+    # killed mid-build left is removed too.
+    rm -f "$stamp" "$binaries.new" "$metadata.new"
     : >"$dir/started"
     inputs >"$dir/inputs.new" || die "couldn't list the files git lists"
     if (
@@ -148,6 +149,7 @@ build() {
         touch -r "$bin" "$bin_ref"
         status=ok
     else
+        rm -f "$binaries.new" "$metadata.new"
         status=failed
     fi
     mv "$dir/inputs.new" "$recorded"
@@ -170,13 +172,60 @@ git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
     die "$root isn't a git work tree, which this needs to tell whether the tests are up to date"
 mkdir -p "$dir"
 
-# Run the test once the build is fresh. Otherwise build it, holding a
-# lock so that only one validator builds at a time, or, while another
-# holds the lock, wait for it. The lock is flock(2)'s, through perl,
-# which macOS and Linux both have (macOS has no flock(1)): the kernel
-# releases it when the builder and every process it started have exited,
-# so a validator killed mid-build, as `slcr check` kills every validator
-# on Ctrl-C, leaves no stale lock.
+# The lock helper, compiled from tools/build-lock.rs and named by the
+# checksum of the source it was compiled from, build-lock-CRC-SIZE, so a
+# helper is reused only for the very same source, whichever checkout
+# compiled it. It is compiled with plain rustc, run from the root so that
+# rust-toolchain.toml applies, never with cargo, which would replace
+# target/debug/slcr. Each validator compiles a copy of the source, named
+# by that copy's checksum, in a scratch directory of its own
+# (build-lock-scratch.PID), and moves the result into place, so
+# validators compiling it at once, or a source edited meanwhile, are
+# harmless. Helpers for older sources are left for `cargo clean`, as
+# another validator may be about to run one.
+helper_source="$tools/build-lock.rs"
+
+# The name of the helper compiled from the source on stdin.
+helper_for() {
+    sum=$(cksum) || die "couldn't checksum the lock helper's source, $helper_source"
+    sum=$(printf '%s' "$sum" | tr -s ' \t' '--')
+    [ -n "$sum" ] || die "couldn't checksum the lock helper's source, $helper_source"
+    helper="$dir/build-lock-$sum"
+}
+
+compile_helper() {
+    helper_for <"$helper_source"
+    if [ -x "$helper" ]; then
+        return
+    fi
+    scratch="$dir/build-lock-scratch.$$"
+    rm -rf "$scratch"
+    mkdir "$scratch"
+    cp "$helper_source" "$scratch/build-lock.rs" || die "couldn't copy $helper_source"
+    helper_for <"$scratch/build-lock.rs"
+    if [ ! -x "$helper" ]; then
+        if ! (cd "$root" && rustc --edition 2024 --crate-name build_lock -o "$scratch/build-lock" "$scratch/build-lock.rs") >"$scratch/log" 2>&1; then
+            cat "$scratch/log" >&2
+            rm -rf "$scratch"
+            die "couldn't compile the lock helper, $helper_source, with rustc"
+        fi
+        mv -f "$scratch/build-lock" "$helper"
+    fi
+    rm -rf "$scratch"
+}
+
+# How long a validator waits for the lock, in seconds
+# (PREBUILT_TESTS_PATIENCE, default 15 minutes): well beyond a build from
+# scratch.
+patience=${PREBUILT_TESTS_PATIENCE:-900}
+waiting_since=
+
+# Run the test once the build is fresh. Otherwise build it holding the
+# lock on target/debug/prebuilt-tests/lock, so that only one validator
+# builds at a time, or, while another holds it, wait for it and look
+# again. The kernel releases the lock once the build and everything it
+# started have exited, so a validator killed mid-build, as `slcr check`
+# kills every validator on Ctrl-C, leaves no stale lock.
 builds=0
 while :; do
     reason=$(stale_reason) || die "couldn't tell whether the tests are up to date"
@@ -189,27 +238,20 @@ while :; do
     fi
     # Twice, in case a file changed while it built.
     [ "$builds" -lt 2 ] || die "the tests are still out of date after building them: $reason"
+    compile_helper
     set +e
-    # Only EWOULDBLOCK means another validator holds the lock (75); any
-    # other failure is an error (70). The builder is exec'd with the
-    # locked descriptor, so the lock lives exactly as long as it does.
-    perl -MFcntl=:DEFAULT,:flock -e '
-        my $lock = shift;
-        my $fail = sub { print STDERR "prebuilt-test: @_\n"; exit 70 };
-        open(my $fh, "+>>", $lock) or $fail->("can'\''t open $lock: $!");
-        unless (flock($fh, LOCK_EX | LOCK_NB)) {
-            exit 75 if $!{EWOULDBLOCK} || $!{EAGAIN};
-            $fail->("can'\''t lock $lock: $!");
-        }
-        my $flags = fcntl($fh, F_GETFD, 0) or $fail->("can'\''t read the flags of $lock: $!");
-        fcntl($fh, F_SETFD, $flags & ~FD_CLOEXEC) or $fail->("can'\''t keep $lock open: $!");
-        exec(@ARGV) or $fail->("can'\''t run sh: $!");
-    ' "$dir/lock" sh "$self" --locked-build
+    "$helper" "$dir/lock" sh "$self" --locked-build
     status=$?
     set -e
     case $status in
     0) builds=$((builds + 1)) ;;
-    75) sleep 0.5 ;;
+    75)
+        now=$(date +%s)
+        waiting_since=${waiting_since:-$now}
+        [ $((now - waiting_since)) -le "$patience" ] ||
+            die "waited more than $patience seconds for the lock on $dir/lock; if no build is running, find what holds it open"
+        sleep 0.5
+        ;;
     *) die "couldn't build the tests (exit $status)" ;;
     esac
 done

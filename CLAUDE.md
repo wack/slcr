@@ -975,9 +975,8 @@ The repository is itself an SLCR project: `SPEC.slcr.toml` (spec `slcr`,
 created with `slcr init`) holds the CLI's own requirements, and `SLCR.toml`
 lists it and declares the tools its validators use. `slcr check` from the
 repository root runs them, and needs `cargo-insta` and `cargo-nextest`
-installed (`cargo install --locked cargo-insta cargo-nextest`), `git`,
-which tells it what the tests are built from, and `perl` (macOS and Linux
-have it) for a lock.
+installed (`cargo install --locked cargo-insta cargo-nextest`), and `git`,
+which tells it what the tests are built from.
 
 - `tools/prebuilt-test.sh` — every descriptor below runs its validator
   through it (`sh {slcr.project_root}/tools/prebuilt-test.sh insta|nextest
@@ -993,14 +992,28 @@ have it) for a lock.
   file or one is newer than its stamp, or `target/debug/slcr` isn't the
   build's own, as after `cargo run`), one validator rebuilds it
   (`cargo nextest list`, then `cargo metadata`, both `--locked`) holding
-  a flock(2) lock taken through `perl`, which the kernel releases if it
-  is killed, while the others wait; no test runs until it is done. A
+  the lock on `target/debug/prebuilt-tests/lock`, while the others retry
+  every 500 ms (up to `PREBUILT_TESTS_PATIENCE` seconds, 900 by default,
+  then fail); no test runs until it is done. A
   failed build fails every validator, with its log, until a file
   changes. `cargo clean` resets it. Changing a file while `slcr check`
   runs rebuilds mid-check, which can fail a test running then. It tests
   the root package alone, so a validator whose nearest `Cargo.toml` is
   another package's (one under `crates/gql`) is red, and it clears every
   inherited `INSTA_*` variable, such as `INSTA_FORCE_PASS`, first.
+- `tools/build-lock.rs` — the lock: one std-only source file that
+  `prebuilt-test.sh` compiles with plain `rustc` (never cargo, which
+  would replace `target/debug/slcr`) into
+  `target/debug/prebuilt-tests/build-lock-CRC-SIZE`, named by the
+  source's `cksum`, so a helper is reused only for the same source;
+  helpers for older sources stay until `cargo clean`. `build-lock FILE PROGRAM ARGS` takes std's
+  `File::try_lock` (flock(2)) without waiting, exits 75 if it is held,
+  and otherwise runs PROGRAM with the locked file as its stdin, so the
+  lock lasts until every process the build started has exited, and the
+  kernel releases it if they are killed. Cargo doesn't build it and the
+  package doesn't include it; `cargo make check-format` doesn't cover
+  it, so run `rustfmt --edition 2024 --check tools/build-lock.rs` after
+  editing it.
 - `tools/prebuilt-nextest.sh` — what cargo-insta runs in place of `cargo
   nextest` (`INSTA_CARGO_NEXTEST_BIN`): `cargo nextest run` with
   `--binaries-metadata` and `--cargo-metadata`, so it never builds.
