@@ -2,8 +2,8 @@
 //! given, or else the project.
 
 use super::{
-    NEXTEST_DESCRIPTOR, TODO_API_JSON, TODO_API_TOML, TODO_API_YAML, Workspace, pin, stored,
-    with_violation, with_warning,
+    FORGED, GARBLED_TOML, NEXTEST_DESCRIPTOR, TODO_API_JSON, TODO_API_TOML, TODO_API_YAML,
+    Workspace, pin, stored, with_raw_control_characters, with_violation, with_warning,
 };
 
 /// A workspace holding one file of each kind `vet` tells apart.
@@ -648,4 +648,56 @@ fn vet_takes_the_directories_only_in_project_mode() {
         "slcr_dir_with_a_file",
         workspace.slcr(&["vet", "app/SPEC.slcr.yml", "--slcr-dir", "app"])
     );
+}
+
+#[test]
+fn vet_json_keeps_a_parser_s_message_as_it_wrote_it() {
+    let workspace = Workspace::new();
+    workspace.file("garbled.toml", GARBLED_TOML);
+    let output = workspace
+        .slcr(&["vet", "--format", "json", "garbled.toml"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    // Byte for byte what `slcr` wrote before it escaped anything: the
+    // human diagnostic joins the message's lines, the JSON never does.
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        r#"{
+  "passed": false,
+  "files": [
+    {
+      "path": "garbled.toml",
+      "passed": false,
+      "error": {
+        "message": "could not parse garbled.toml as TOML",
+        "labels": [
+          {
+            "message": "invalid table header\nexpected `.`, `]`",
+            "line": 2,
+            "column": 6,
+            "offset": 25,
+            "length": 1
+          }
+        ]
+      }
+    }
+  ]
+}
+"#
+    );
+}
+
+#[test]
+fn vet_keeps_a_file_name_on_its_status_line() {
+    let workspace = Workspace::new();
+    workspace.file(FORGED, TODO_API_TOML);
+    assert_cmd_snapshot!(workspace.slcr(&["vet", FORGED]));
+}
+
+#[test]
+fn vet_escapes_control_characters_in_what_its_diagnostics_quote() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.toml", with_raw_control_characters());
+    assert_cmd_snapshot!(workspace.slcr(&["vet", "todo-api.toml"]));
 }

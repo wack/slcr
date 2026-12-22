@@ -4,8 +4,8 @@
 //! these tests pin what the command reports and writes.
 
 use super::{
-    TODO_API_JSON, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, with_violation,
-    with_warning,
+    TODO_API_JSON, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, with_control_characters,
+    with_violation, with_warning,
 };
 
 /// What the canon example's controller, REQ-005, slices to.
@@ -145,4 +145,23 @@ fn slice_themes_its_html_as_render_does() {
     let html = String::from_utf8(output.stdout).unwrap();
     assert!(html.contains("slcr theme \"paper\""), "{html}");
     assert_cmd_snapshot!(workspace.slcr(&["slice", "REQ-005", "--theme", "paper"]));
+}
+
+#[test]
+fn slice_writes_text_exactly_when_piped() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.yaml", with_control_characters());
+    let output = workspace
+        .slcr(&["slice", "REQ-003", "todo-api.yaml"])
+        .output()
+        .unwrap();
+    assert!(output.status.success() && output.stderr.is_empty());
+    let slice = String::from_utf8(output.stdout).unwrap();
+    // As the Markdown renderer writes it, with the escape character, the
+    // override, and the bell as they are.
+    assert!(
+        slice.contains("\n#### 1.1.2 GET reads\u{1b}\\[2J an\u{202e} item\n"),
+        "{slice:?}"
+    );
+    assert!(slice.contains("to read\u{7} an item."), "{slice:?}");
 }

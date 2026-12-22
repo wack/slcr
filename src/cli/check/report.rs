@@ -106,7 +106,9 @@ impl Diagnostic for RedValidator {
 
 /// The end of a red validator's output: the last lines of its stderr,
 /// then of its stdout, each saying what was left out, as lines of text to
-/// write under its diagnostic. Empty if it wrote nothing.
+/// write under its diagnostic. Empty if it wrote nothing. The output is
+/// as it was written: `Terminal` escapes it, as it escapes everything it
+/// writes for a person, since a validator can write anything.
 pub(super) fn output(run: &Run) -> String {
     [("stderr", run.stderr()), ("stdout", run.stdout())]
         .into_iter()

@@ -93,7 +93,7 @@ impl Slice {
             None => render::slice(&document, &members),
             Some(theme) => render::slice_html(&document, &members, theme),
         };
-        self.terminal.write_stdout(&slice)
+        self.terminal.write_document(&slice)
     }
 }
 

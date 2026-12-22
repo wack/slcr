@@ -1,0 +1,21 @@
+---
+source: tests/cli/global.rs
+info:
+  program: slcr
+  args:
+    - "--log-level"
+    - debug
+    - render
+    - "todo\u001b[2J‮.toml"
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+[TIMESTAMP] DEBUG rendering a requirements file path=todo\u{1b}[2J\u{202e}.toml output=todo\u{1b}[2J\u{202e}.md
+Error:   × could not read todo\u{1b}[2J\u{202e}.toml
+  ╰─▶ No such file or directory (os error 2)

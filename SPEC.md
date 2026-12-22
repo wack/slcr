@@ -300,9 +300,11 @@ A file whose only finding is a warning passes `slcr vet` with the warning on std
 <a id="REQ-014"></a>
 #### 1.3.3 Reports in JSON
 
-`slcr vet --format json` MUST write one JSON document to stdout instead of human output: whether vetting passed and, for each file, its path, whether it passed, its counts, and its findings, each with a kebab-case `code`, its fields, its severity, its message, and any help. A file that could not be loaded carries its error instead. In project mode, the document MUST also hold a `project` object for the manifest's problems and a `validators` array for the validator files. `--format human` is the default.
+`slcr vet --format json` MUST write one JSON document to stdout instead of human output: whether vetting passed and, for each file, its path, whether it passed, its counts, and its findings, each with a kebab-case `code`, its fields, its severity, its message, and any help. A file that could not be loaded carries its error instead. In project mode, the document MUST also hold a `project` object for the manifest's problems and a `validators` array for the validator files. `--format human` is the default. On a terminal the document MUST still be valid JSON with the same value; only its spelling differs (REQ-129).
 
 *Rationale:* Agents and editors consume findings programmatically; a stable `code` lets them act on a kind of finding without parsing its prose.
+
+*Depends on:* [Shows text from files without acting on it](#REQ-129)
 
 *Terms:* [Finding](#TERM-005)
 
@@ -908,7 +910,9 @@ A query that matches nothing writes its header and `(0 rows)`, and succeeds.
 <a id="REQ-030"></a>
 #### 1.5.3 Writes rows in a chosen format
 
-`slcr query` MUST write rows as an aligned table, with a header, a rule, and a row count, by default or under `--format table`; as tab-separated values with a header line under `--format tsv`; and as one JSON document of `columns` and `rows` under `--format json`, in which an edge is an object of its `label`, `source`, and `target`. Any other format MUST be a usage error.
+`slcr query` MUST write rows as an aligned table, with a header, a rule, and a row count, by default or under `--format table`; as tab-separated values with a header line under `--format tsv`; and as one JSON document of `columns` and `rows` under `--format json`, in which an edge is an object of its `label`, `source`, and `target`. Any other format MUST be a usage error. On a terminal the JSON document MUST still be valid JSON with the same value; only its spelling differs (REQ-129).
+
+*Depends on:* [Shows text from files without acting on it](#REQ-129)
 
 *Acceptance criteria:*
 
@@ -1251,9 +1255,11 @@ Rewriting both the title and the body of the canon example's REQ-003 is reported
 <a id="REQ-128"></a>
 #### 1.7.5 Writes text a terminal shows
 
-By default, `slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it: each control character but a line break, and each bidirectional formatting character, MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line. Within one changed field, the lines of the value before and of the value after MUST differ: should they still be the same, each backslash of both MUST be written as `\\` too. This output is for reading, not an exact encoding of the values, since two different changes can be written alike; `--format json` MUST hold them exactly.
+By default, `slcr diff` MUST write the text of a specification so that a terminal shows it rather than acts on it: each character REQ-129 escapes but a line break MUST be written as a visible escape, such as `\r`, `\t`, or `\u{1b}`, and a value's final line break as `\n` at the end of its last line. Within one changed field, the lines of the value before and of the value after MUST differ: should they still be the same, each backslash of both MUST be written as `\\` too. This output is for reading, not an exact encoding of the values, since two different changes can be written alike; `--format json` MUST hold them exactly whenever stdout is not a terminal.
 
 *Rationale:* A specification can come from anyone, and its prose is written to a terminal. An escape sequence in a title could clear the screen or rewrite the lines around it, and a change that only adds a line break or a carriage return would otherwise print as two identical lines, hiding a difference the diff reported. Doubling every backslash would make the output exact, but garble the ordinary prose that holds one, so it is done only when a field's lines would otherwise look alike.
+
+*Depends on:* [Shows text from files without acting on it](#REQ-129)
 
 *Acceptance criteria:*
 
@@ -1268,9 +1274,9 @@ A body that gains only a final line break is reported with `\n` at the end of it
 <a id="REQ-126"></a>
 #### 1.7.6 Reports in JSON
 
-`slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, exactly as the library serializes it, its warnings included, and write nothing to stderr but the files' findings. `--format human` is the default.
+`slcr diff --format json OLD NEW` MUST write to stdout the diff as one JSON document, its warnings included, exactly as the library serializes it unless stdout is a terminal, where it is the same JSON with JSON's own escapes, as every JSON document is, and write nothing to stderr but the files' findings. `--format human` is the default.
 
-*Depends on:* [Diffs two revisions of a specification](#REQ-119), [Describes a diff](#REQ-120)
+*Depends on:* [Diffs two revisions of a specification](#REQ-119), [Describes a diff](#REQ-120), [Shows text from files without acting on it](#REQ-129)
 
 *Terms:* [Diff](#TERM-021)
 
@@ -1818,7 +1824,9 @@ With no tools declared, `slcr tools list` says so and suggests `slcr tools add <
 <a id="REQ-063"></a>
 ##### 1.8.8.2 Lists in JSON
 
-`slcr tools list --format json` MUST write one JSON document instead: the manifest's path and `tools`, each with its `key`, `version`, `source`, `pin`, and `descriptor` (`installed` or `not-installed`). `--format human` is the default, and any other format MUST be a usage error.
+`slcr tools list --format json` MUST write one JSON document instead: the manifest's path and `tools`, each with its `key`, `version`, `source`, `pin`, and `descriptor` (`installed` or `not-installed`). `--format human` is the default, and any other format MUST be a usage error. On a terminal the document MUST still be valid JSON with the same value; only its spelling differs (REQ-129).
+
+*Depends on:* [Shows text from files without acting on it](#REQ-129)
 
 *Acceptance criteria:*
 
@@ -1873,7 +1881,9 @@ All of the following must hold:
 <a id="REQ-067"></a>
 ##### 1.8.9.2 Shows in JSON
 
-`slcr tools show NAME --format json` MUST write one JSON document instead, holding the tool's `key`, and the descriptor's `name`, `version`, `source`, `pin`, `invoke`, `results`, and `schema`. `--format human` is the default.
+`slcr tools show NAME --format json` MUST write one JSON document instead, holding the tool's `key`, and the descriptor's `name`, `version`, `source`, `pin`, `invoke`, `results`, and `schema`. `--format human` is the default. On a terminal the document MUST still be valid JSON with the same value; only its spelling differs (REQ-129).
+
+*Depends on:* [Shows text from files without acting on it](#REQ-129)
 
 *Acceptance criteria:*
 
@@ -2111,9 +2121,9 @@ On Unix, SIGINT sent while the second of five validators runs `sleep 30` in the 
 <a id="REQ-079"></a>
 #### 1.9.9 Reports in JSON
 
-`slcr check --format json` MUST write one JSON document to stdout instead of human output: whether the check passed and whether it was interrupted; each descriptor install; vet's report; every validator's run, with its file, position, requirement, tool, outcome and its reason, exit code, duration, and the whole captured stdout and stderr; and, for each specification, its summary and every requirement's status. When vetting fails, the document holds no runs. `--format human` is the default.
+`slcr check --format json` MUST write one JSON document to stdout instead of human output: whether the check passed and whether it was interrupted; each descriptor install; vet's report; every validator's run, with its file, position, requirement, tool, outcome and its reason, exit code, duration, and the whole captured stdout and stderr; and, for each specification, its summary and every requirement's status. When vetting fails, the document holds no runs. `--format human` is the default. On a terminal the document MUST still be valid JSON with the same value; only its spelling differs (REQ-129).
 
-*Depends on:* [Reports in JSON](#REQ-014)
+*Depends on:* [Reports in JSON](#REQ-014), [Shows text from files without acting on it](#REQ-129)
 
 *Acceptance criteria:*
 
@@ -2214,6 +2224,65 @@ What `slcr` does whichever subcommand runs: its top-level help, and the options 
 <a id="AC-213"></a>**Rejects an unknown preference**
 
 `slcr --enable-colors sometimes version` is a usage error listing `always`, `never`, and `auto`.
+
+<a id="REQ-129"></a>
+### 2.4 Shows text from files without acting on it
+
+`slcr` MUST NOT give a terminal, from text it read, a control character, a bidirectional formatting character (U+061C, U+200E, U+200F, U+202A to U+202E, and U+2066 to U+2069), or an invisible character that breaks a line or hides text (U+200B, U+2028, U+2029, U+2060, and U+FEFF); the zero-width non-joiner and joiner (U+200C and U+200D) are not among them. Text it read is that of a specification, a manifest, a validator file, a descriptor, a validator's output, or a path. Whatever it writes for a person to read, on stdout or stderr, MUST be written with each such character written as a visible escape, as `slcr diff` writes it, such as `\n`, `\r`, `\u{1b}`, or `\u{202e}`. A value written within a line, such as a path or a name in a status line, a table's cell, a log line's field, or a diagnostic's message, help, or label, MUST have its line breaks and tabs escaped too, so that it can't break the line, except that a diagnostic label's lines, on which a parser can lay its message out, MAY be joined with `; ` instead; only text whose lines are its own, such as the source a diagnostic quotes and a validator's output, MAY keep its line breaks and tabs. Escaping is done only as text is written for a person: what a JSON document or the library holds MUST NOT change. Like `slcr diff`'s, these escapes are for reading, not an exact encoding of the text. A document written to stdout, such as JSON, TSV, Markdown, or HTML, MUST be written exactly as it is when stdout is not a terminal. When it is, a JSON document MUST be written with each such character but a line break as JSON's own escape, such as `\u202e`, so that it is still valid JSON with the same value, and any other document escaped as text whose lines are its own. `slcr`'s own colors MUST still be written as the global `--enable-colors` option says.
+
+*Rationale:* A specification, and every file a project holds, can come from anyone, and much of their text reaches a terminal: titles in a table, a line of source in a diagnostic, a validator's output. An escape sequence could clear the screen, recolor or hide what follows, or set the terminal's title, a carriage return could overwrite a line, a right-to-left override could reorder what a reviewer reads, and a line break in a file's name could forge a status line saying another file passed. Persian, Indic scripts, and emoji need the zero-width non-joiner and joiner, which change how text is drawn but neither break it nor hide it. A document piped to another program or redirected to a file is data, which escaping would corrupt; written to a terminal, a person reads it, or copies it into another program, so JSON stays JSON.
+
+*Depends on:* [Colors on request](#REQ-083)
+
+*Acceptance criteria:*
+
+<a id="AC-324"></a>**Escapes a query's table**
+
+`slcr query` writing as a table the title and body of a REQ-003 whose title holds an escape sequence and a right-to-left override, and whose body holds a carriage return and a bell, writes each of those characters as an escape.
+
+<a id="AC-325"></a>**Writes piped documents exactly**
+
+With stdout a pipe, `slcr render -o -` in Markdown and HTML writes exactly what it writes to a file, and `slcr slice`, `slcr query --format tsv`, `slcr query --format json`, and `slcr tools show --format json` write the escape character, the right-to-left override, and the bell as they are, JSON escaping only what JSON requires.
+
+<a id="AC-326"></a>**Escapes documents on a terminal**
+
+With stdout a terminal, `slcr render -o -` and `slcr slice` in Markdown and HTML, and `slcr query --format tsv`, write no control character but a line break or a tab, and the right-to-left override as `\u{202e}`; with stdout not a terminal, they write each as it is.
+
+<a id="AC-327"></a>**Escapes what diagnostics quote**
+
+`slcr vet` of a TOML file whose title holds a raw escape character and a right-to-left override, and `slcr tools add` and `slcr tools update` of a descriptor with a raw escape character in a comment, label the parse error in a snippet that shows each as an escape; `slcr init` given a path holding them, and `slcr tools install` of a source path holding them, name the path escaped. A diagnostic's message, help, labels, cause, related diagnostics, and the source's name are each escaped on one line, line breaks and tabs included (a label's lines joined with `; `), and its source is escaped keeping its own line breaks, its labels still underlining what they label.
+
+<a id="AC-328"></a>**Keeps its own colors**
+
+`slcr vet` of that TOML file with `--enable-colors always` colors its diagnostic with ANSI escapes, while the file's escape character is written as `\u{1b}`.
+
+<a id="AC-329"></a>**Escapes a validator's output**
+
+`slcr check` of a red validator that writes an escape sequence that clears the screen, one that sets the terminal's title, a carriage return within a line, and a right-to-left override shows each as an escape in the end of its output.
+
+<a id="AC-330"></a>**Escapes what tools are declared with**
+
+`slcr tools list` of a tool whose source path holds an escape sequence and a right-to-left override writes it escaped, its columns still aligned, and `slcr tools show` of a descriptor whose schema describes a property with a right-to-left override and a C1 control character writes each as an escape.
+
+<a id="AC-331"></a>**Escapes log lines**
+
+`slcr --log-level debug render` of a path holding an escape sequence and a right-to-left override writes the path escaped in its log line and in its error; a log line's message and fields are each escaped on one line, line breaks included.
+
+<a id="AC-332"></a>**Keeps JSON valid on a terminal**
+
+With stdout a terminal, `slcr query`, `slcr diff`, `slcr vet`, `slcr check`, `slcr tools list`, and `slcr tools show` with `--format json` each write JSON that parses to the same value as what it writes to a pipe, with no control character but a line break, and the right-to-left override as `\u202e`; to a pipe, each writes the escape character as `\u001b`, as JSON requires, and the right-to-left override as it is.
+
+<a id="AC-333"></a>**Keeps a file's name on its line**
+
+`slcr vet`, `slcr render`, and `slcr init` of a specification whose file name holds a line break, and `slcr check` of a validator file in a directory whose name holds one, write it as `\n` in their status lines, each still one line.
+
+<a id="AC-334"></a>**Escapes invisible characters**
+
+U+200B, U+2028, U+2029, U+2060, and U+FEFF are written as escapes, such as `\u{2028}`, and so is every bidirectional formatting character; the zero-width non-joiner and joiner are written as they are.
+
+<a id="AC-335"></a>**Keeps a parser's message as it wrote it**
+
+`slcr vet` of a TOML file with a malformed table header shows the parser's two-line message as one label, its lines joined with `; `, while `slcr vet --format json`, piped, writes the message with its line break, byte for byte as before any escaping, and the library's parse error and its label hold it as the parser wrote it.
 
 <a id="SEC-005"></a>
 ## 3. Library

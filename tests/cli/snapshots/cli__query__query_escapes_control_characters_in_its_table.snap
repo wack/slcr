@@ -1,0 +1,21 @@
+---
+source: tests/cli/query.rs
+info:
+  program: slcr
+  args:
+    - query
+    - "MATCH (r:Requirement {id: 'REQ-003'}) RETURN r.title, r.body"
+    - todo-api.yaml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+r.title                             r.body
+----------------------------------  ---------------------------------------------------
+GET reads\u{1b}[2J an\u{202e} item  The endpoint MUST accept GET\rto read\u{7} an item.
+(1 row)
+
+----- stderr -----

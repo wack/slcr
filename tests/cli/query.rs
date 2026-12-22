@@ -4,8 +4,8 @@
 //! what the command reports, how it writes rows, and how it names nodes.
 
 use super::{
-    TODO_API_JSON, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, with_violation,
-    with_warning,
+    TODO_API_JSON, TODO_API_MD, TODO_API_TOML, TODO_API_YAML, Workspace, with_control_characters,
+    with_violation, with_warning,
 };
 
 /// What transitively refines REQ-001: three requirements.
@@ -209,4 +209,39 @@ fn query_rejects_an_unsupported_format() {
     let workspace = Workspace::new();
     workspace.file("SPEC.md", TODO_API_MD);
     assert_cmd_snapshot!(workspace.slcr(&["query", "RETURN 1", "SPEC.md"]));
+}
+
+/// REQ-003's title and body.
+const TITLE_AND_BODY: &str = "MATCH (r:Requirement {id: 'REQ-003'}) RETURN r.title, r.body";
+
+#[test]
+fn query_escapes_control_characters_in_its_table() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.yaml", with_control_characters());
+    assert_cmd_snapshot!(workspace.slcr(&["query", TITLE_AND_BODY, "todo-api.yaml"]));
+}
+
+#[test]
+fn query_writes_tsv_and_json_exactly_when_piped() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.yaml", with_control_characters());
+    let stdout = |format: &str| {
+        let args = ["query", TITLE_AND_BODY, "todo-api.yaml", "--format", format];
+        let output = workspace.slcr(&args).output().unwrap();
+        assert!(output.status.success() && output.stderr.is_empty());
+        String::from_utf8(output.stdout).unwrap()
+    };
+    // TSV escapes only what would break a line or a column, and JSON what
+    // JSON must: the escape character, but not the override or the bell.
+    assert_eq!(
+        stdout("tsv"),
+        "r.title\tr.body\nGET reads\u{1b}[2J an\u{202e} item\t\
+         The endpoint MUST accept GET\\rto read\u{7} an item.\n"
+    );
+    assert_eq!(
+        stdout("json"),
+        "{\n  \"columns\": [\n    \"r.title\",\n    \"r.body\"\n  ],\n  \"rows\": [\n    [\n      \
+         \"GET reads\\u001b[2J an\u{202e} item\",\n      \
+         \"The endpoint MUST accept GET\\rto read\\u0007 an item.\"\n    ]\n  ]\n}\n"
+    );
 }

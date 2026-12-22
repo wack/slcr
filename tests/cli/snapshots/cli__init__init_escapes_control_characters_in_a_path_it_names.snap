@@ -1,0 +1,18 @@
+---
+source: tests/cli/init.rs
+info:
+  program: slcr
+  args:
+    - init
+    - "todo\u001b[2J‮.slcr.toml"
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+
+----- stderr -----
+Error:   × could not name the specification in todo\u{1b}[2J\u{202e}.slcr.toml
+  help: "todo\u{1b}[2J\u{202e}" is not a valid specification name, which is lowercase letters and digits in dash-separated words; pass one with `--name`, e.g. `--name todo-api`

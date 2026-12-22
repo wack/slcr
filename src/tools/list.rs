@@ -16,6 +16,7 @@ use super::{
 };
 use crate::fs::FileSystem;
 use crate::project::problem::display;
+use crate::terminal::{OneLine, escape};
 
 /// Every tool the manifest of `project` declares, in the order of their
 /// keys, and whether `store` holds the descriptor each pins. Nothing is
@@ -108,7 +109,7 @@ impl Display for Listing {
             return write!(
                 f,
                 "{} declares no tools; declare one with `slcr tools add <SOURCE>`",
-                self.manifest.display()
+                OneLine(self.manifest.display())
             );
         }
         let header = ["name", "version", "descriptor", "source", "pin"].map(str::to_owned);
@@ -116,11 +117,13 @@ impl Display for Listing {
             .tools
             .iter()
             .map(|tool| {
+                // Escaped before the columns are measured, so that a source
+                // that holds a control character still lines up.
                 [
                     tool.key.to_string(),
                     tool.version.to_string(),
                     tool.descriptor.to_string(),
-                    tool.source.to_string(),
+                    escape(&tool.source.to_string(), false),
                     tool.pin.to_string(),
                 ]
             })

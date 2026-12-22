@@ -7,10 +7,11 @@
 //! with `-`, and a line of the value after with `+`.
 //!
 //! Specification text is written so that a terminal shows it rather than
-//! acts on it: a control character other than a line break, and a
-//! bidirectional formatting character, is written as an escape (`\r`,
-//! `\t`, or `\u{1b}`), and a value's final line break as `\n` at the end
-//! of its last line. Within one changed field, the value before and the
+//! acts on it, with the escaping every command shares
+//! ([crate::terminal::escape]): a control character other than a line
+//! break, and a bidirectional formatting character, is written as an
+//! escape (`\r`, `\t`, or `\u{1b}`), and a value's final line break as
+//! `\n` at the end of its last line. Within one changed field, the value before and the
 //! value after are always written differently: should their lines still
 //! be the same, which only a backslash in them can cause, each backslash
 //! of both is written as `\\` too. Backslashes are doubled only then, so
@@ -25,6 +26,7 @@ use crate::diff::{ChildList, Diff, Edge, Edit, FieldChange, Node, NodeId, Place,
 use crate::spec::graph::SlcrRequirementsDocument;
 use crate::spec::node::{Requirement, Section, SectionChild};
 use crate::spec::text::Title;
+use crate::terminal::escape;
 
 /// What `slcr diff` writes to stdout for `diff`, from `base` to `proposed`.
 pub(super) fn report(
@@ -327,39 +329,6 @@ fn lines(value: &str, backslashes: bool) -> Vec<String> {
     lines
 }
 
-/// `text`, with each control character and each bidirectional formatting
-/// character written as an escape, `\n`, `\r`, `\t`, or one such as
-/// `\u{1b}`, so that a terminal shows it rather than acting on it, and each
-/// backslash written as `\\` if `backslashes`. Without `backslashes`, an
-/// escape can't be told from the same text typed in the value: the result
-/// is for reading, not for decoding.
-fn escape(text: &str, backslashes: bool) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '\n' => escaped.push_str(r"\n"),
-            '\r' => escaped.push_str(r"\r"),
-            '\t' => escaped.push_str(r"\t"),
-            '\\' if backslashes => escaped.push_str(r"\\"),
-            c if c.is_control() || is_bidi_control(c) => {
-                escaped.extend(c.escape_unicode());
-            }
-            c => escaped.push(c),
-        }
-    }
-    escaped
-}
-
-/// Whether `c` is a bidirectional formatting character, which reorders
-/// the text around it as a terminal shows it: an embedding, override, or
-/// isolate, or a directional mark.
-fn is_bidi_control(c: char) -> bool {
-    matches!(
-        c,
-        '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-    )
-}
-
 /// A term's aliases, one a line, or nothing if it has none.
 fn aliases(aliases: &[Title]) -> Option<String> {
     let aliases: Vec<&str> = aliases.iter().map(Title::as_str).collect();
@@ -440,16 +409,6 @@ mod tests {
              \x20   + body:\n    +   One.\n    +\n    +   Two.\n\
              \x20   + modality: MUST\n"
         );
-    }
-
-    #[test]
-    fn a_terminal_never_acts_on_specification_text() {
-        assert_eq!(
-            escape("a\u{1b}[2J\rb\tc\u{7f}\u{9b}\u{202e}d\\e", false),
-            r"a\u{1b}[2J\rb\tc\u{7f}\u{9b}\u{202e}d\e"
-        );
-        assert_eq!(escape(r"a\u{1b}", true), r"a\\u{1b}");
-        assert_eq!(escape("Héllo, “world”", false), "Héllo, “world”");
     }
 
     #[test]

@@ -14,6 +14,7 @@ use super::{
     store::DescriptorStore,
 };
 use crate::fs::FileSystem;
+use crate::terminal::OneLine;
 
 /// The descriptor that the tool declared under `key`, in the manifest of
 /// `project`, pins, as `store` holds it. Nothing is fetched: a descriptor that isn't installed, doesn't hash
@@ -132,10 +133,10 @@ impl Display for Shown {
         let schema = serde_json::to_string_pretty(descriptor.schema()).map_err(|_| fmt::Error)?;
         writeln!(f, "{} {}", self.key, descriptor.version())?;
         writeln!(f, "name:    {}", descriptor.name())?;
-        writeln!(f, "source:  {}", self.source)?;
+        writeln!(f, "source:  {}", OneLine(&self.source))?;
         writeln!(f, "pin:     {}", self.pin)?;
         writeln!(f, "argv:    {argv}")?;
-        writeln!(f, "cwd:     {}", invoke.cwd())?;
+        writeln!(f, "cwd:     {}", OneLine(invoke.cwd()))?;
         writeln!(f, "env:     {env}")?;
         writeln!(f, "timeout: {timeout}")?;
         writeln!(f, "pass:    {}", pass.join(", "))?;

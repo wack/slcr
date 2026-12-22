@@ -38,7 +38,8 @@ pub enum OutputFormat {
     #[default]
     Human,
     /// The diff as one JSON document on stdout: its edits, with every
-    /// value exactly as the files hold it, and its warnings.
+    /// value exactly as the files hold it, and its warnings. Written to a
+    /// terminal, its control characters are written as escapes.
     Json,
 }
 
@@ -95,7 +96,7 @@ impl Diff {
             }
             OutputFormat::Json => {
                 let document = serde_json::to_string_pretty(&diff).into_diagnostic()?;
-                self.terminal.write_stdout_line(&document)
+                self.terminal.write_json_line(&document)
             }
         }
     }

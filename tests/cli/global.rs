@@ -2,7 +2,7 @@
 //! `--log-level` and `--enable-colors` flags. These flags act the same
 //! whichever subcommand they're given to, so each is covered once here.
 
-use super::{TODO_API_TOML, Workspace, with_violation};
+use super::{TODO_API_TOML, Workspace, with_raw_control_characters, with_violation};
 
 /// Run `body` with log lines' timestamps, which change every run, redacted.
 fn without_timestamps(body: impl FnOnce()) {
@@ -79,4 +79,28 @@ fn colors_can_be_forced_off_whatever_the_environment_says() {
 #[test]
 fn an_unknown_color_preference_is_rejected() {
     assert_cmd_snapshot!(Workspace::new().slcr(&["--enable-colors", "sometimes", "version"]));
+}
+
+#[test]
+fn colors_are_kept_while_text_from_files_is_escaped() {
+    let workspace = Workspace::new();
+    workspace.file("todo-api.toml", with_raw_control_characters());
+    let args = ["vet", "todo-api.toml", "--enable-colors", "always"];
+    with_visible_escapes(|| {
+        assert_cmd_snapshot!(workspace.slcr(&args));
+    });
+}
+
+#[test]
+fn log_lines_escape_control_characters() {
+    let workspace = Workspace::new();
+    let args = [
+        "--log-level",
+        "debug",
+        "render",
+        "todo\u{1b}[2J\u{202e}.toml",
+    ];
+    without_timestamps(|| {
+        assert_cmd_snapshot!(workspace.slcr(&args));
+    });
 }

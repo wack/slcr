@@ -1,0 +1,20 @@
+---
+source: tests/cli/init.rs
+info:
+  program: slcr
+  args:
+    - init
+    - "forged.slcr.toml: ok\ntrusted.slcr.toml"
+    - "--name"
+    - trusted
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+forged.slcr.toml: ok\ntrusted.slcr.toml: created specification trusted
+SLCR.toml: created project manifest
+
+----- stderr -----

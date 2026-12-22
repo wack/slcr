@@ -1,0 +1,28 @@
+---
+source: tests/cli/check.rs
+info:
+  program: slcr
+  args:
+    - check
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+forged: green\nsrc/.validators.slcr.toml validator 1 (shop/REQ-002, sh): red (exit 1)
+shop: 0 satisfied, 2 unsatisfied, 5 unknown (4 coverage gaps)
+
+----- stderr -----
+  × forged: green\nsrc/.validators.slcr.toml validator 1 (shop/REQ-002, sh): red (exit 1)
+
+  × shop (SPEC.slcr.yml): 2 violations
+
+Error: 
+  × REQ-001, a MUST requirement, is unsatisfied
+
+Error: 
+  × REQ-002, a MUST requirement, is unsatisfied
+
+Error:   × check failed: 2 violations

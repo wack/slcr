@@ -134,12 +134,16 @@ pub enum OutputFormat {
 }
 
 impl OutputFormat {
-    /// `found` in this format.
-    fn write<T: std::fmt::Display + Serialize>(self, found: &T) -> String {
+    /// Write `found` to stdout in this format: for a person, as a block of
+    /// lines whose values from files are escaped on one line, or as a JSON
+    /// document.
+    fn write<T: std::fmt::Display + Serialize>(self, terminal: &Terminal, found: &T) -> Result<()> {
         match self {
-            Self::Human => found.to_string(),
-            Self::Json => serde_json::to_string_pretty(found)
-                .expect("what the tools commands find serializes"),
+            Self::Human => terminal.write_stdout(&format!("{found}\n")),
+            Self::Json => terminal.write_json_line(
+                &serde_json::to_string_pretty(found)
+                    .expect("what the tools commands find serializes"),
+            ),
         }
     }
 }
@@ -189,14 +193,17 @@ impl Tools {
                 for error in installed.errors() {
                     self.terminal.write_diagnostic(error.as_ref())?;
                 }
-                self.terminal.write_stdout_line(&installed.to_string())?;
+                // A line at a time, so that each is escaped on one line.
+                for line in installed.lines() {
+                    self.terminal.write_stdout_line(&line)?;
+                }
                 return Ok(installed.verdict()?);
             }
             ToolsCommand::List(ListArgs { format, .. }) => {
-                format.write(&list(&fs, &store, &env.project)?)
+                return format.write(&self.terminal, &list(&fs, &store, &env.project)?);
             }
             ToolsCommand::Show(ShowArgs { key, format, .. }) => {
-                format.write(&show(&fs, &store, &env.project, key)?)
+                return format.write(&self.terminal, &show(&fs, &store, &env.project, key)?);
             }
         };
         self.terminal.write_stdout_line(&status)

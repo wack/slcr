@@ -103,7 +103,7 @@ impl Vet {
             OutputFormat::Human => self.write_human(project.as_ref(), &outcomes)?,
             OutputFormat::Json => {
                 let document = json::document(project.as_ref(), &outcomes, deny_warnings);
-                self.terminal.write_stdout_line(&document)?;
+                self.terminal.write_json_line(&document)?;
             }
         }
         Ok(verdict(project.as_ref(), &outcomes, deny_warnings)?)

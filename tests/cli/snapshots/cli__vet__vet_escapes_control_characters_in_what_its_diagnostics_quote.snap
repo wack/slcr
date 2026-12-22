@@ -1,0 +1,27 @@
+---
+source: tests/cli/vet.rs
+info:
+  program: slcr
+  args:
+    - vet
+    - todo-api.toml
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: false
+exit_code: 1
+----- stdout -----
+todo-api.toml: could not be loaded
+
+----- stderr -----
+  × could not parse todo-api.toml as TOML
+    ╭─[todo-api.toml:48:19]
+ 47 │ id = "REQ-003"
+ 48 │ title = "GET reads\u{1b}[2J an\u{202e} item"
+    ·                   ───┬──
+    ·                      ╰── invalid basic string
+ 49 │ body = "The endpoint MUST accept GET to read an item."
+    ╰────
+
+Error:   × vetting failed for 1 of 1 file

@@ -1,0 +1,17 @@
+---
+source: tests/cli/vet.rs
+info:
+  program: slcr
+  args:
+    - vet
+    - "forged.slcr.toml: ok\ntrusted.slcr.toml"
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+forged.slcr.toml: ok\ntrusted.slcr.toml: ok
+
+----- stderr -----

@@ -1,0 +1,19 @@
+---
+source: tests/cli/tools.rs
+info:
+  program: slcr
+  args:
+    - tools
+    - list
+  env:
+    HOME: "[HOME]"
+    XDG_DATA_HOME: "[DATA_HOME]"
+---
+success: true
+exit_code: 0
+----- stdout -----
+name           version  descriptor  source                               pin
+-------------  -------  ----------  -----------------------------------  -----------------------------------------------------------------------
+cargo-nextest  1.0.0    installed   tools/\u{1b}[2J\u{202e}nextest.toml  blake3:3aa337b9c338f5f5e93e6664416047b687e73343e4d92158aab2e6329f1e6e92
+
+----- stderr -----

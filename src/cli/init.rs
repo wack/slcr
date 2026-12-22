@@ -103,7 +103,10 @@ impl Init {
             inside: false,
         };
         let initialized = initialize(&FileSystem::new()?, &cwd, request)?;
-        self.terminal.write_stdout_line(&initialized.to_string())?;
+        // A line at a time, so that each is escaped on one line.
+        for line in initialized.lines() {
+            self.terminal.write_stdout_line(&line)?;
+        }
         if let Some(unlisted) = &initialized.unlisted {
             self.terminal.write_diagnostic(unlisted)?;
         }
@@ -143,6 +146,16 @@ pub struct Initialized {
 }
 
 impl Initialized {
+    /// What `slcr init` reports, a line at a time: the specification it
+    /// created, then what it did with the manifest.
+    pub(crate) fn lines(&self) -> [String; 2] {
+        let created = Created {
+            path: &self.spec,
+            name: &self.name,
+        };
+        [created.to_string(), self.manifest.to_string()]
+    }
+
     /// Whether it created the project manifest, rather than finding one.
     pub fn created_manifest(&self) -> bool {
         matches!(self.manifest, ManifestStatus::New(_))
@@ -222,11 +235,8 @@ impl schemars::JsonSchema for Initialized {
 
 impl Display for Initialized {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let created = Created {
-            path: &self.spec,
-            name: &self.name,
-        };
-        write!(f, "{created}\n{}", self.manifest)
+        let [created, manifest] = self.lines();
+        write!(f, "{created}\n{manifest}")
     }
 }
 

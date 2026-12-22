@@ -515,3 +515,9 @@ requirement = "slcr/REQ-120"
 criterion = "AC-298"
 tool = "cargo-insta-features"
 with = { target = "library", test = "schemas::the_diff_schema_rejects_wrong_documents", features = "schemars" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-335"
+tool = "cargo-insta"
+with = { target = "library", test = "a_parser_s_message_is_kept_as_it_wrote_it" }

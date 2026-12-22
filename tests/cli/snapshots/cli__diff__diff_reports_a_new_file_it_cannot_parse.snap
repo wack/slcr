@@ -20,8 +20,7 @@ exit_code: 1
  1 │ formatVersion = "1"
  2 │ [spec
    ·      ┬
-   ·      ╰─┤ invalid table header
-   ·        │ expected `.`, `]`
+   ·      ╰── invalid table header; expected `.`, `]`
  3 │ name = "todo-api"
    ╰────
 

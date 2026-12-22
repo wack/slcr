@@ -1775,3 +1775,129 @@ requirement = "slcr/REQ-083"
 criterion = "AC-213"
 tool = "cargo-insta"
 with = { target = "cli", test = "global::an_unknown_color_preference_is_rejected" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-324"
+tool = "cargo-insta"
+with = { target = "cli", test = "query::query_escapes_control_characters_in_its_table" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-325"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_to_stdout_writes_text_exactly_when_piped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-325"
+tool = "cargo-insta"
+with = { target = "cli", test = "slice::slice_writes_text_exactly_when_piped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-325"
+tool = "cargo-insta"
+with = { target = "cli", test = "query::query_writes_tsv_and_json_exactly_when_piped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-325"
+tool = "cargo-insta"
+with = { target = "cli", test = "tools::tools_show_escapes_control_characters_in_a_descriptor" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_escapes_control_characters_in_what_its_diagnostics_quote" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-insta"
+with = { target = "cli", test = "tools::tools_add_escapes_control_characters_in_a_descriptor" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-insta"
+with = { target = "cli", test = "tools::tools_update_escapes_control_characters_in_a_descriptor" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-insta"
+with = { target = "cli", test = "init::init_escapes_control_characters_in_a_path_it_names" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-327"
+tool = "cargo-insta"
+with = { target = "cli", test = "tools::tools_install_escapes_control_characters_in_a_source" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-328"
+tool = "cargo-insta"
+with = { target = "cli", test = "global::colors_are_kept_while_text_from_files_is_escaped" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-329"
+tool = "cargo-insta"
+with = { target = "cli", test = "check::check_escapes_control_characters_in_a_validator_s_output" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-330"
+tool = "cargo-insta"
+with = { target = "cli", test = "tools::tools_list_escapes_control_characters_in_a_source" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-330"
+tool = "cargo-insta"
+with = { target = "cli", test = "tools::tools_show_escapes_control_characters_in_a_descriptor" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-331"
+tool = "cargo-insta"
+with = { target = "cli", test = "global::log_lines_escape_control_characters" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "render::render_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "init::init_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-333"
+tool = "cargo-insta"
+with = { target = "cli", test = "check::check_keeps_a_file_name_on_its_status_line" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-335"
+tool = "cargo-insta"
+with = { target = "cli", test = "vet::vet_json_keeps_a_parser_s_message_as_it_wrote_it" }
+
+[[validator]]
+requirement = "slcr/REQ-129"
+criterion = "AC-335"
+tool = "cargo-insta"
+with = { target = "cli", test = "diff::diff_reports_a_new_file_it_cannot_parse" }
