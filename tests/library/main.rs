@@ -447,12 +447,14 @@ fn slice_members_compare_between_revisions() {
         slice_members(&proposed, "REQ-005")
     );
 
-    // REQ-011 is new, and refines REQ-001.
-    let before = nodes(&slice_members(&base, "REQ-001"));
-    let mut after = nodes(&slice_members(&proposed, "REQ-001"));
-    assert_ne!(before, after);
-    after.retain(|node| *node != ("REQ-011".to_owned(), Detail::Full));
-    assert_eq!(before, after);
+    // REQ-011 is new, and refines REQ-001: it is the one node the slice
+    // gains, and the slice's terms are the same.
+    let before = slice_members(&base, "REQ-001");
+    let after = slice_members(&proposed, "REQ-001");
+    let mut expected = nodes(&before);
+    expected.push(("REQ-011".to_owned(), Detail::Full));
+    assert_eq!(nodes(&after), expected);
+    assert_eq!(after.terms(), before.terms());
 }
 
 #[test]
