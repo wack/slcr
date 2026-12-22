@@ -975,25 +975,54 @@ The repository is itself an SLCR project: `SPEC.slcr.toml` (spec `slcr`,
 created with `slcr init`) holds the CLI's own requirements, and `SLCR.toml`
 lists it and declares the tools its validators use. `slcr check` from the
 repository root runs them, and needs `cargo-insta` and `cargo-nextest`
-installed (`cargo install --locked cargo-insta cargo-nextest`).
+installed (`cargo install --locked cargo-insta cargo-nextest`), and `perl`
+(macOS and Linux have it) for a lock.
 
+- `tools/prebuilt-test.sh` — every descriptor below runs its validator
+  through it (`sh {slcr.project_root}/tools/prebuilt-test.sh insta|nextest
+  ARGS`), so that only one validator ever builds: `slcr check` runs
+  validators at once, and every cargo that builds the CLI tests replaces
+  `target/debug/slcr`, even with nothing to rebuild, so a test spawning
+  it at that moment failed to find it. It runs the test against one
+  shared build of the root package's tests and binary, with `--features
+  schemars` (its `features`), whose state it keeps in
+  `target/debug/prebuilt-tests/`. When the build is out of date (a file
+  `git ls-files` lists is newer than its stamp, or `target/debug/slcr`
+  isn't the build's own, as after `cargo run`), one validator rebuilds it
+  (`cargo nextest list`, then `cargo metadata`, both `--locked`) holding
+  a flock(2) lock taken through `perl`, which the kernel releases if it
+  is killed, while the others wait; no test runs until it is done. A
+  failed build fails every validator, with its log, until a file
+  changes. `cargo clean` resets it. Changing a file while `slcr check`
+  runs rebuilds mid-check, which can fail a test running then.
+- `tools/prebuilt-nextest.sh` — what cargo-insta runs in place of `cargo
+  nextest` (`INSTA_CARGO_NEXTEST_BIN`): `cargo nextest run` with
+  `--binaries-metadata` and `--cargo-metadata`, so it never builds.
+  Nextest rejects build options then, so `--test NAME` becomes the filter
+  `kind(test) & binary(=NAME)`, `--lib` becomes `kind(lib)`, and
+  `--features` is dropped once each feature is checked to be one the
+  shared build has (red otherwise). A test that needs a new feature means
+  adding it to `prebuilt-test.sh`'s `features`.
 - `tools/cargo-insta-features.toml` — `cargo-insta` with a required
   `features`, for a test that exists only with a Cargo feature on, such as
   the library's schema tests (`schemars`). A descriptor can pass an
   argument only if every validator gives it (a `{with.<field>}` names a
   required property), so the feature-less `cargo-insta` stays as it was
-  and this is its variant. Keep the two in step, and re-pin it with
+  and this is its variant. Its `features` no longer chooses a build, as
+  every validator shares one, but still states what the test needs, and
+  is red if the build lacks it. Keep the two in step, and re-pin it with
   `slcr tools update cargo-insta-features`.
 - `tools/cargo-nextest-lib.toml` — runs one unit test of the library
-  (`cargo nextest run --lib -- --exact <test>`), for a criterion only a
-  test inside the crate can prove, such as the diff's properties, which
-  replay a diff through code that isn't public. Re-pin it with `slcr tools
-  update cargo-nextest-lib` after editing it.
+  (`nextest run --lib -- --exact <test>` through `prebuilt-test.sh`), for
+  a criterion only a test inside the crate can prove, such as the diff's
+  properties, which replay a diff through code that isn't public. Re-pin
+  it with `slcr tools update cargo-nextest-lib` after editing it.
 - `tools/cargo-insta.toml` — a descriptor that runs one test of an
-  integration test target with `cargo insta test --check` under nextest:
-  green when the test passes and its snapshots match. It never writes a
-  snapshot, and a test name that matches nothing is red. After editing it,
-  re-pin it with `slcr tools update cargo-insta`.
+  integration test target with `cargo insta test --check` under nextest
+  (through `prebuilt-test.sh`): green when the test passes and its
+  snapshots match. It never writes a snapshot, and a test name that
+  matches nothing is red. After editing it, re-pin it with `slcr tools
+  update cargo-insta`.
 - The spec's "Commands" section has one requirement per subcommand
   (`tools` has one per `tools` subcommand, refining it); each behavior is a
   requirement nested under and refining it, so a subcommand is satisfied

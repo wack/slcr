@@ -2,16 +2,16 @@ formatVersion = "1"
 specs = ["SPEC.slcr.toml"]
 
 [tools.cargo-insta]
-version = "1.0.0"
+version = "1.1.0"
 source = { path = "tools/cargo-insta.toml" }
-pin = "blake3:5938a1a1f330618c38a831ff3651a55303f1e4f1460a3e91b02f4447df9d2414"
+pin = "blake3:c07899fe8bbbf229baba5bd60e2f256cf5c51efa27db6d7749b7e0866326a3c8"
 
 [tools.cargo-insta-features]
-version = "1.0.0"
+version = "1.1.0"
 source = { path = "tools/cargo-insta-features.toml" }
-pin = "blake3:9fdb1905ef296afdbf1d3bb7f180bdf28f7cd29a0e2160b91564a789ab406ddd"
+pin = "blake3:84a30698b9f2d230e9ef1c361bbcfd767b1385deb6e0243582feab912b76d2d8"
 
 [tools.cargo-nextest-lib]
-version = "1.0.0"
+version = "1.1.0"
 source = { path = "tools/cargo-nextest-lib.toml" }
-pin = "blake3:c29e829a57ce116ad6acdcc624cd2077a434306e6a1b700455d42759db7d1ef5"
+pin = "blake3:f226d5d8cb4b1f3d237d9ea4d780e9cc46de0804c856e744da1867ff93026dcc"
