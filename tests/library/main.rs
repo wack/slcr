@@ -3,15 +3,18 @@
 //! the CLI's output is the definition, a test runs the real binary on the
 //! same files and compares.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
+use slcr::slice::{Detail, Members};
+use slcr::spec::id::DependencyId;
 use slcr::vet::{self, Problem};
 use slcr::{
-    Format, Manifest, QueryError, RequirementId, SlcrRequirementsDocument, SliceError, Theme,
-    UnvettedDocument,
+    Format, Manifest, QueryError, RequirementId, SlcrRequirementsDocument, SliceError, TermId,
+    Theme, UnvettedDocument,
 };
 use tempfile::TempDir;
 
@@ -358,6 +361,110 @@ fn slicing_a_requirement_the_document_lacks_fails() {
         error.to_string(),
         "the specification has no requirement REQ-999"
     );
+}
+
+/// What the slice of the requirement `id` in `document` includes.
+fn slice_members(document: &SlcrRequirementsDocument, id: &str) -> Members {
+    block_on(slcr::slice_members(document, id.parse().unwrap())).unwrap()
+}
+
+/// Each Section and Requirement in `members`, with its detail, in order.
+fn nodes(members: &Members) -> Vec<(String, Detail)> {
+    members
+        .nodes()
+        .iter()
+        .map(|(id, detail)| (id.to_string(), *detail))
+        .collect()
+}
+
+#[test]
+fn slice_members_name_each_included_node_and_its_detail() {
+    let members = slice_members(&canon(), "REQ-005");
+    assert_eq!(members.requirement(), RequirementId::new(5));
+    assert_eq!(
+        nodes(&members),
+        [
+            ("SEC-001", Detail::Body),
+            ("SEC-002", Detail::Body),
+            ("SEC-003", Detail::Body),
+            ("SEC-004", Detail::Body),
+            ("REQ-001", Detail::Dependency),
+            ("REQ-005", Detail::Full),
+            ("REQ-006", Detail::Full),
+            ("REQ-007", Detail::Dependency),
+        ]
+        .map(|(id, detail)| (id.to_owned(), detail))
+    );
+    let terms: Vec<TermId> = members.terms().iter().copied().collect();
+    assert_eq!(terms, [TermId::new(1)]);
+    assert!(members.has_term(TermId::new(1)));
+
+    let detail = |id: u32| members.detail(DependencyId::Requirement(RequirementId::new(id)));
+    assert_eq!(detail(1), Some(Detail::Dependency));
+    assert_eq!(detail(2), None);
+}
+
+#[test]
+fn slice_members_are_the_nodes_the_slice_renders() {
+    let canon = canon();
+    let glossary = canon.glossary().id().to_string();
+    for requirement in canon.requirements() {
+        let id = *requirement.id();
+        let members = block_on(slcr::slice_members(&canon, id)).unwrap();
+        let included: BTreeSet<String> = members
+            .nodes()
+            .keys()
+            .map(ToString::to_string)
+            .chain(members.terms().iter().map(ToString::to_string))
+            .collect();
+
+        let slice = block_on(slcr::slice(&canon, id)).unwrap();
+        let rendered: BTreeSet<String> = slice
+            .split("<a id=\"")
+            .skip(1)
+            .map(|anchor| anchor.split('"').next().unwrap().to_owned())
+            // Acceptance criteria belong to their requirement, and the
+            // Glossary's heading only introduces the terms.
+            .filter(|anchor| !anchor.starts_with("AC-") && *anchor != glossary)
+            .collect();
+        assert_eq!(included, rendered, "{id}");
+    }
+}
+
+#[test]
+fn slice_members_compare_between_revisions() {
+    let base = canon();
+    let proposed = diff::proposed();
+
+    // REQ-007, which REQ-005 depends on, is reworded: the slice reads
+    // differently, but includes the same nodes.
+    let requirement = RequirementId::new(5);
+    let [before, after] =
+        [&base, &proposed].map(|document| block_on(slcr::slice(document, requirement)).unwrap());
+    assert_ne!(before, after);
+    assert_eq!(
+        slice_members(&base, "REQ-005"),
+        slice_members(&proposed, "REQ-005")
+    );
+
+    // REQ-011 is new, and refines REQ-001.
+    let before = nodes(&slice_members(&base, "REQ-001"));
+    let mut after = nodes(&slice_members(&proposed, "REQ-001"));
+    assert_ne!(before, after);
+    after.retain(|node| *node != ("REQ-011".to_owned(), Detail::Full));
+    assert_eq!(before, after);
+}
+
+#[test]
+fn slice_members_of_a_requirement_the_document_lacks_fail_as_slicing_does() {
+    let requirement = RequirementId::new(999);
+    let error = block_on(slcr::slice_members(&canon(), requirement)).unwrap_err();
+    assert!(matches!(
+        error,
+        SliceError::UnknownRequirement { requirement: unknown } if unknown == requirement
+    ));
+    let slicing = block_on(slcr::slice(&canon(), requirement)).unwrap_err();
+    assert_eq!(error.to_string(), slicing.to_string());
 }
 
 #[test]

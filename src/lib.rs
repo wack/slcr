@@ -21,6 +21,11 @@
 //!   slice`, and `slcr query --format json` write; [render_html] and
 //!   [slice_html] what `render` and `slice` write with `--format html`, in
 //!   a [Theme].
+//! - [slice_members] returns what a requirement's slice includes, as
+//!   [slice::Members]: each Section and Requirement, with how much of it
+//!   ([slice::Detail]), and each Term. Comparing it between two revisions of
+//!   a specification names the nodes that entered or left the slice, which
+//!   comparing rendered slices can't.
 //! - [Manifest] is a project's `SLCR.toml`, read with [Manifest::parse]
 //!   and written with [Manifest::to_toml]. Reading, writing, and vetting a
 //!   manifest never fetch a tool's descriptor from its [Source]; only the
@@ -201,6 +206,7 @@ pub use tools::{DescriptorVersion, ToolKey};
 
 pub mod check;
 pub mod diff;
+pub mod slice;
 pub mod vet;
 
 /// Contains the dispatch logic for running individual CLI subcommands.
@@ -224,8 +230,6 @@ mod satisfaction;
 /// What the hand-written JSON Schemas share.
 #[cfg(feature = "schemars")]
 mod schema;
-/// What the agent slice of one requirement includes.
-mod slice;
 pub mod spec;
 /// Terminal output, color detection, and the miette error hook.
 mod terminal;
@@ -276,8 +280,10 @@ pub async fn slice_html(
     Ok(render::slice_html(document, &members, theme))
 }
 
-/// What the slice of `requirement` in `document` includes.
-async fn slice_members(
+/// What the slice of `requirement` in `document` includes: the nodes that
+/// [slice()] and [slice_html] render, and how much of each. It fails as
+/// [slice()] does.
+pub async fn slice_members(
     document: &SlcrRequirementsDocument,
     requirement: RequirementId,
 ) -> Result<slice::Members, SliceError> {
@@ -292,7 +298,7 @@ async fn slice_members(
     Ok(slice::members(&graph, requirement).await?)
 }
 
-/// Why [slice()] returned no slice.
+/// Why [slice()], [slice_html], or [slice_members] returned nothing.
 #[derive(Debug, Error, Diagnostic)]
 pub enum SliceError {
     #[error("the specification has no requirement {requirement}")]
