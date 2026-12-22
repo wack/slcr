@@ -19,20 +19,21 @@
 # The build is every test binary of the root package, and the `slcr`
 # binary its CLI tests spawn, with $features on: one build that every
 # validator shares, whatever features it asks for (prebuilt-nextest.sh
-# fails a validator that asks for one this build lacks). It is out of
-# date when it never ran, when any file git lists (tracked, or untracked
-# and not ignored) is newer than it, or when `target/debug/slcr`, which
-# the CLI tests spawn, isn't the build's own: any cargo command that
-# builds the binary, such as `cargo run`, replaces it. A build that
-# failed fails every validator, without building again, until a file
-# changes. Its state lives in the target directory, so `cargo clean`
-# resets it.
+# fails a validator that asks for one this build lacks). Its inputs are
+# the files git lists (tracked, or untracked and not ignored) that exist.
+# It is out of date when it never ran, when another checkout made it,
+# when a file was added to or removed from its inputs or one of them is
+# newer than it, or when `target/debug/slcr`, which the CLI tests spawn,
+# isn't the build's own: any cargo command that builds the binary, such
+# as `cargo run`, replaces it. A build that failed fails every validator,
+# without building again, until its inputs change. Its state lives in the
+# target directory, so `cargo clean` resets it.
 set -eu
 
 # The features the shared build turns on.
 features=schemars
 
-tools=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+tools=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 root=$(dirname -- "$tools")
 self="$tools/prebuilt-test.sh"
 
@@ -45,34 +46,70 @@ target=$(cargo metadata --no-deps --format-version 1 --offline --manifest-path "
     sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
 [ -n "$target" ] || die "couldn't find the target directory with \`cargo metadata\`"
 dir="$target/debug/prebuilt-tests"
-# The last build's outcome, `ok` or `failed`, with the modification time
-# of when it started, so that a file changed while it ran is newer.
+# The last build's outcome, `ok` or `failed`, then the root of the
+# checkout it built, with the modification time of when it started, so
+# that a file changed while it ran is newer. It is removed before a build
+# replaces anything, and written once everything else is in place.
 stamp="$dir/stamp"
+# The last build's inputs, as `inputs` lists them when it started.
+recorded="$dir/inputs"
 log="$dir/build.log"
+binaries="$dir/binaries.json"
+metadata="$dir/cargo-metadata.json"
 # The binary the CLI tests spawn (`CARGO_BIN_EXE_slcr`), and a file with
 # the modification time it had when the build finished. Cargo keeps a
 # binary's modification time when it copies or links it there.
 bin="$target/debug/slcr"
 bin_ref="$dir/slcr.mtime"
 
+# Prints the build's inputs, relative to the root and sorted: the files
+# git lists that exist. Fails if git does.
+inputs() {
+    names=$(cd "$root" && git -c core.quotePath=false ls-files --cached --others --exclude-standard) ||
+        return
+    printf '%s\n' "$names" | (
+        cd "$root" &&
+            while IFS= read -r name; do
+                if [ -e "$name" ]; then
+                    printf '%s\n' "$name"
+                fi
+            done
+    ) | LC_ALL=C sort -u
+}
+
 # Prints why the build is out of date, or nothing when it is fresh: when
 # it succeeded and `target/debug/slcr` is its own, or when it failed, as
-# it will again until a file changes.
+# it will again until its inputs change. Fails if it can't tell.
 stale_reason() {
     if [ ! -f "$stamp" ]; then
         echo "the tests haven't been built"
         return
     fi
-    # A tracked file that was deleted is listed too, and `find`, failing,
-    # names it. The inner shell expands its own `$0` and `$@`.
+    if [ "$(sed -n 2p "$stamp")" != "$root" ]; then
+        echo "another checkout, $(sed -n 2p "$stamp"), built them last"
+        return
+    fi
+    current=$(inputs) || return
+    if [ "$current" != "$(cat "$recorded" 2>/dev/null)" ]; then
+        echo "a file was added, removed, or renamed since the last build"
+        return
+    fi
+    # The inner shell expands its own `$0` and `$@`.
     # shellcheck disable=SC2016
-    newer=$(cd "$root" && git ls-files -z --cached --others --exclude-standard |
-        xargs -0 -r sh -c 'exec find "$@" -prune -newer "$0" -print 2>&1' "$stamp" 2>/dev/null)
+    if ! newer=$(printf '%s\n' "$current" | tr '\n' '\0' | (cd "$root" &&
+        xargs -0 -r sh -c 'exec find "$@" -prune -newer "$0" -print' "$stamp" 2>/dev/null)); then
+        echo "couldn't compare the files' modification times with the last build's"
+        return
+    fi
     if [ -n "$newer" ]; then
         echo "$newer" | sed -n '1s/^/a file changed since the last build: /p'
         return
     fi
-    [ "$(cat "$stamp")" = ok ] || return 0
+    [ "$(sed -n 1p "$stamp")" = ok ] || return 0
+    if [ ! -f "$binaries" ] || [ ! -f "$metadata" ]; then
+        echo "the last build's metadata is missing"
+        return
+    fi
     if [ ! -f "$bin" ]; then
         echo "$bin is missing"
         return
@@ -86,27 +123,30 @@ stale_reason() {
 
 # Holding the lock: build, unless another validator just did.
 build() {
-    reason=$(stale_reason)
+    reason=$(stale_reason) || die "couldn't tell whether the tests are up to date"
     [ -n "$reason" ] || return 0
     echo "prebuilt-test: building the tests with \`--features $features\`, because $reason (log: $log)" >&2
+    # Nothing vouches for the build while it is replaced.
+    rm -f "$stamp"
     : >"$dir/started"
+    inputs >"$dir/inputs.new" || die "couldn't list the files git lists"
     if (
         cd "$root" &&
             cargo nextest list --locked --features "$features" \
-                --list-type binaries-only --message-format json >"$dir/binaries.json.new" &&
-            cargo metadata --locked --format-version 1 >"$dir/cargo-metadata.json.new"
+                --list-type binaries-only --message-format json >"$binaries.new" &&
+            cargo metadata --locked --format-version 1 >"$metadata.new"
     ) >"$log" 2>&1 && [ -f "$bin" ]; then
-        mv "$dir/binaries.json.new" "$dir/binaries.json"
-        mv "$dir/cargo-metadata.json.new" "$dir/cargo-metadata.json"
+        mv "$binaries.new" "$binaries"
+        mv "$metadata.new" "$metadata"
         touch -r "$bin" "$bin_ref"
         status=ok
     else
         status=failed
     fi
-    # Published last, so a validator that sees the stamp sees the rest.
-    echo "$status" >"$dir/stamp.new"
-    touch -r "$dir/started" "$dir/stamp.new"
-    mv "$dir/stamp.new" "$stamp"
+    mv "$dir/inputs.new" "$recorded"
+    printf '%s\n%s\n' "$status" "$root" >"$stamp.new"
+    touch -r "$dir/started" "$stamp.new"
+    mv "$stamp.new" "$stamp"
 }
 
 if [ "${1-}" = --locked-build ]; then
@@ -115,6 +155,10 @@ if [ "${1-}" = --locked-build ]; then
 fi
 
 [ -n "${1-}" ] || die "usage: prebuilt-test.sh insta|nextest ARGS..."
+# The descriptors run a validator in the nearest directory that holds a
+# Cargo.toml, which is another package's for a validator file inside it.
+[ "$(pwd -P)" = "$root" ] ||
+    die "this runs only the tests of the package at $root, but the validator runs in $(pwd -P), the nearest directory with a Cargo.toml"
 git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
     die "$root isn't a git work tree, which this needs to tell whether the tests are up to date"
 mkdir -p "$dir"
@@ -127,9 +171,9 @@ mkdir -p "$dir"
 # `slcr check` kills every validator on Ctrl-C, leaves no stale lock.
 builds=0
 while :; do
-    reason=$(stale_reason)
+    reason=$(stale_reason) || die "couldn't tell whether the tests are up to date"
     if [ -z "$reason" ]; then
-        if [ "$(cat "$stamp")" = ok ]; then
+        if [ "$(sed -n 1p "$stamp")" = ok ]; then
             break
         fi
         tail -n 60 "$log" >&2
@@ -154,6 +198,14 @@ while :; do
     esac
 done
 
+# Clear every insta variable the caller set: some turn a mismatched
+# snapshot green (INSTA_FORCE_PASS), write snapshots (INSTA_FORCE_UPDATE,
+# INSTA_FORCE_UPDATE_SNAPSHOTS, INSTA_PENDING_DIR), or compare against
+# other files (INSTA_WORKSPACE_ROOT, INSTA_GLOB_FILTER). cargo-insta sets
+# what it needs itself.
+for name in $(env | sed -n 's/^\(INSTA_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    unset "$name"
+done
 export PREBUILT_TESTS_DIR="$dir" PREBUILT_TESTS_FEATURES="$features"
 case $1 in
 insta)

@@ -975,8 +975,9 @@ The repository is itself an SLCR project: `SPEC.slcr.toml` (spec `slcr`,
 created with `slcr init`) holds the CLI's own requirements, and `SLCR.toml`
 lists it and declares the tools its validators use. `slcr check` from the
 repository root runs them, and needs `cargo-insta` and `cargo-nextest`
-installed (`cargo install --locked cargo-insta cargo-nextest`), and `perl`
-(macOS and Linux have it) for a lock.
+installed (`cargo install --locked cargo-insta cargo-nextest`), `git`,
+which tells it what the tests are built from, and `perl` (macOS and Linux
+have it) for a lock.
 
 - `tools/prebuilt-test.sh` — every descriptor below runs its validator
   through it (`sh {slcr.project_root}/tools/prebuilt-test.sh insta|nextest
@@ -986,20 +987,26 @@ installed (`cargo install --locked cargo-insta cargo-nextest`), and `perl`
   it at that moment failed to find it. It runs the test against one
   shared build of the root package's tests and binary, with `--features
   schemars` (its `features`), whose state it keeps in
-  `target/debug/prebuilt-tests/`. When the build is out of date (a file
-  `git ls-files` lists is newer than its stamp, or `target/debug/slcr`
-  isn't the build's own, as after `cargo run`), one validator rebuilds it
+  `target/debug/prebuilt-tests/`. Its inputs are the files `git ls-files
+  --cached --others --exclude-standard` lists that exist. When the build
+  is out of date (another checkout made it, its inputs gained or lost a
+  file or one is newer than its stamp, or `target/debug/slcr` isn't the
+  build's own, as after `cargo run`), one validator rebuilds it
   (`cargo nextest list`, then `cargo metadata`, both `--locked`) holding
   a flock(2) lock taken through `perl`, which the kernel releases if it
   is killed, while the others wait; no test runs until it is done. A
   failed build fails every validator, with its log, until a file
   changes. `cargo clean` resets it. Changing a file while `slcr check`
-  runs rebuilds mid-check, which can fail a test running then.
+  runs rebuilds mid-check, which can fail a test running then. It tests
+  the root package alone, so a validator whose nearest `Cargo.toml` is
+  another package's (one under `crates/gql`) is red, and it clears every
+  inherited `INSTA_*` variable, such as `INSTA_FORCE_PASS`, first.
 - `tools/prebuilt-nextest.sh` — what cargo-insta runs in place of `cargo
   nextest` (`INSTA_CARGO_NEXTEST_BIN`): `cargo nextest run` with
   `--binaries-metadata` and `--cargo-metadata`, so it never builds.
   Nextest rejects build options then, so `--test NAME` becomes the filter
-  `kind(test) & binary(=NAME)`, `--lib` becomes `kind(lib)`, and
+  `kind(test) & binary(=NAME)` (red unless NAME is letters, digits, `_`,
+  and `-`), `--lib` becomes `kind(lib)`, and
   `--features` is dropped once each feature is checked to be one the
   shared build has (red otherwise). A test that needs a new feature means
   adding it to `prebuilt-test.sh`'s `features`.

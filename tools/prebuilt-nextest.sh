@@ -8,13 +8,16 @@
 # Nextest rejects cargo's build options when it reuses a build, so the
 # ones a validator gives become what they mean against that build:
 #
-#   --test NAME      the filter `kind(test) & binary(=NAME)`
+#   --test NAME      the filter `kind(test) & binary(=NAME)`, for a
+#                    NAME of letters, digits, `_`, and `-` alone
 #   --lib            the filter `kind(lib)`
 #   --features LIST  nothing, once each feature is checked to be one
 #                    the build has on (PREBUILT_TESTS_FEATURES)
 #
 # Every other option, and everything after `--`, is nextest's own.
 set -eu
+# No argument is ever a pattern.
+set -f
 
 die() {
     echo "prebuilt-nextest: $*" >&2
@@ -29,7 +32,7 @@ shift
 # The build has every feature of `$1`, a list separated by commas or
 # spaces.
 check_features() {
-    for feature in $(echo "$1" | tr ',' ' '); do
+    for feature in $(printf '%s\n' "$1" | tr ',' ' '); do
         case " $PREBUILT_TESTS_FEATURES " in
         *" $feature "*) ;;
         *) die "the tests are built with \`--features $PREBUILT_TESTS_FEATURES\`, which lacks \`$feature\`; add it to prebuilt-test.sh's" ;;
@@ -57,7 +60,13 @@ while [ "$remaining" -gt 0 ]; do
         ;;
     esac
     case $arg in
-    --test) set -- "$@" -E "kind(test) & binary(=$value)" ;;
+    --test)
+        # It goes into a filter expression, so nothing in it may be one.
+        case $value in
+        '' | *[!A-Za-z0-9_-]*) die "\`$value\` isn't a test target's name: letters, digits, \`_\`, and \`-\` alone" ;;
+        esac
+        set -- "$@" -E "kind(test) & binary(=$value)"
+        ;;
     --lib) set -- "$@" -E "kind(lib)" ;;
     --features) check_features "$value" ;;
     --)
