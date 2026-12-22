@@ -3109,6 +3109,40 @@ body = "The diffs of the canon example in TOML against it in YAML, of the worked
 
 [[root.children.children]]
 kind = "requirement"
+id = "REQ-130"
+title = "Says what a slice includes"
+body = "The library MUST return what the slice of a requirement of a vetted specification includes: every Section and Requirement, in ID order, each with how much of it the slice includes (its body only; its body, acceptance criteria, and dependencies; or everything), and every Term, in ID order. These MUST be the nodes that slicing the requirement renders, and MUST NOT depend on any node's title or prose, so that two revisions of a specification can be compared by them. For a requirement the specification doesn't have, it MUST fail as slicing it does."
+rationale = "A program that asks whether a requirement's context changed between two revisions needs to name the node that entered or left its slice. Comparing rendered slices can't name it, and reports a changed title as a changed context."
+modality = "MUST"
+dependsOn = ["REQ-035", "REQ-088"]
+usesTerm = ["TERM-013"]
+
+[[root.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-336"
+title = "Names each included node and its detail"
+body = "The slice of REQ-005 of the canon example includes REQ-005 and REQ-006, which refines it, in full; REQ-001 and REQ-007, which it depends on, with their acceptance criteria and dependencies; the bodies of SEC-001 to SEC-004; and TERM-001. It includes nothing of REQ-002."
+
+[[root.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-337"
+title = "Includes exactly what the slice renders"
+body = "For every requirement of the canon example, the Sections, Requirements, and Terms its slice is said to include are those whose anchors the rendered slice holds, the Glossary's own aside."
+
+[[root.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-338"
+title = "Compares between revisions"
+body = "Between the canon example and its revision `todo-api.proposed.spec.yaml`, the slice of REQ-005 renders differently, since the table it depends on is reworded, but includes the same; the slice of REQ-001 gains only REQ-011, in full, the DELETE requirement that now refines it."
+
+[[root.children.children.acceptanceCriteria]]
+kind = "acceptanceCriterion"
+id = "AC-339"
+title = "Fails for a requirement the specification lacks"
+body = "Asking what the slice of REQ-999 of the canon example includes fails with the error that slicing it fails with, naming REQ-999."
+
+[[root.children.children]]
+kind = "requirement"
 id = "REQ-106"
 title = "Describes its documents with JSON Schemas"
 body = "When built with its `schemars` feature, the `slcr` crate MUST implement `schemars::JsonSchema` for the types of the JSON documents it reads and writes (the specification document itself and everything it holds, the `vet` and `check` reports, the results of `init` and of managing tools, the JSON of an error, the diff of two specifications, and the strings they hold), and each schema MUST describe exactly the JSON its type serializes to."

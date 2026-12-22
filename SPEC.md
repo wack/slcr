@@ -2630,8 +2630,37 @@ A section inserted before its siblings is one added node and reorders nothing, a
 
 The diffs of the canon example in TOML against it in YAML, of the worked example in both directions, and of the rewrite of REQ-003 serialize byte for byte as `slcr diff --format json` writes them.
 
+<a id="REQ-130"></a>
+### 3.4 Says what a slice includes
+
+The library MUST return what the slice of a requirement of a vetted specification includes: every Section and Requirement, in ID order, each with how much of it the slice includes (its body only; its body, acceptance criteria, and dependencies; or everything), and every Term, in ID order. These MUST be the nodes that slicing the requirement renders, and MUST NOT depend on any node's title or prose, so that two revisions of a specification can be compared by them. For a requirement the specification doesn't have, it MUST fail as slicing it does.
+
+*Rationale:* A program that asks whether a requirement's context changed between two revisions needs to name the node that entered or left its slice. Comparing rendered slices can't name it, and reports a changed title as a changed context.
+
+*Depends on:* [Writes the slice](#REQ-035), [Renders, slices, and queries as the CLI does](#REQ-088)
+
+*Terms:* [Slice](#TERM-013)
+
+*Acceptance criteria:*
+
+<a id="AC-336"></a>**Names each included node and its detail**
+
+The slice of REQ-005 of the canon example includes REQ-005 and REQ-006, which refines it, in full; REQ-001 and REQ-007, which it depends on, with their acceptance criteria and dependencies; the bodies of SEC-001 to SEC-004; and TERM-001. It includes nothing of REQ-002.
+
+<a id="AC-337"></a>**Includes exactly what the slice renders**
+
+For every requirement of the canon example, the Sections, Requirements, and Terms its slice is said to include are those whose anchors the rendered slice holds, the Glossary's own aside.
+
+<a id="AC-338"></a>**Compares between revisions**
+
+Between the canon example and its revision `todo-api.proposed.spec.yaml`, the slice of REQ-005 renders differently, since the table it depends on is reworded, but includes the same; the slice of REQ-001 gains only REQ-011, in full, the DELETE requirement that now refines it.
+
+<a id="AC-339"></a>**Fails for a requirement the specification lacks**
+
+Asking what the slice of REQ-999 of the canon example includes fails with the error that slicing it fails with, naming REQ-999.
+
 <a id="REQ-106"></a>
-### 3.4 Describes its documents with JSON Schemas
+### 3.5 Describes its documents with JSON Schemas
 
 When built with its `schemars` feature, the `slcr` crate MUST implement `schemars::JsonSchema` for the types of the JSON documents it reads and writes (the specification document itself and everything it holds, the `vet` and `check` reports, the results of `init` and of managing tools, the JSON of an error, the diff of two specifications, and the strings they hold), and each schema MUST describe exactly the JSON its type serializes to.
 
@@ -2669,7 +2698,7 @@ A specification with a node that has no `kind` or the wrong one, an optional fie
 A specification with a dangling reference, a cycle, a requirement that is refined but has no `refinement`, or a `refinement` that nothing refines validates against the schema, which describes the grammar of a document and can't relate one node to another, and vetting reports each of them.
 
 <a id="REQ-107"></a>
-#### 3.4.1 Describes the vet and check reports
+#### 3.5.1 Describes the vet and check reports
 
 The schemas of the `vet` and `check` reports MUST accept every document `slcr vet --format json` and `slcr check --format json` write, with every kind of finding, problem, and outcome they hold, and MUST reject a document with a field they don't name, a value of the wrong type, or a `code` they don't know.
 
@@ -2690,7 +2719,7 @@ Every document the CLI's snapshot tests hold for `slcr check --format json`, one
 A `vet` or `check` document with an unknown field added to any object, any value replaced by an array or an object, a required field removed, or a `code`, status, or outcome the schema doesn't know, is rejected.
 
 <a id="REQ-108"></a>
-#### 3.4.2 Describes each validated string by its grammar
+#### 3.5.2 Describes each validated string by its grammar
 
 The schema of each validated string, a specification name, a tool key, a title, Markdown prose, a pin, a descriptor version, and the ID of a requirement, an acceptance criterion, a section, or a term, an ID that a `dependsOn` names, the ID of a node of any kind, which a diff writes, and a qualified requirement ID, MUST be a string with a pattern that accepts exactly the strings its parser reads, or, where no pattern says it exactly, one that rejects nothing the parser accepts and says what else it accepts.
 
@@ -2703,7 +2732,7 @@ The schema of each validated string, a specification name, a tool key, a title, 
 For samples of each of these strings that are valid, malformed, in another spelling, or at the edge of a limit, the pattern accepts a string if and only if the parser reads it (for a node's ID, the parser of any kind of ID), except a version number of 20 digits above the largest `u64`, which the schema says the pattern accepts and the parser rejects.
 
 <a id="REQ-109"></a>
-#### 3.4.3 Writes the results of init and tools as JSON
+#### 3.5.3 Writes the results of init and tools as JSON
 
 The results the library returns for creating a project, and for declaring, updating, removing, and installing tools, MUST serialize as JSON objects with camelCase keys, naming the manifest or specification as the path its status line shows and the other fields that line names, and MUST each have a schema that describes them.
 
@@ -2720,7 +2749,7 @@ Creating a project serializes with the `spec`, its `name`, and `createdManifest`
 Declaring a tool twice, updating it to a newer version, re-pinning it, updating it again, and removing it serialize with their `change` and `version`s, and installing into a store that holds the descriptor, one that lacks it, and for a source that serves other bytes serializes with each tool's descriptor status; each validates against its schema.
 
 <a id="REQ-110"></a>
-#### 3.4.4 Writes any error as one JSON shape
+#### 3.5.4 Writes any error as one JSON shape
 
 The library MUST let a program write any error it returns as the JSON object `slcr vet --format json` writes for an error, with its `message`, `causes`, `help`, and `labels`, and MUST give that object a schema.
 
@@ -2733,7 +2762,7 @@ The library MUST let a program write any error it returns as the JSON object `sl
 The JSON of the error of reading a malformed file is the `error` that `slcr vet --format json` writes for that file, and a project error, an error report, a slice error, and a query error each write their message and help, and validate against the schema.
 
 <a id="REQ-111"></a>
-#### 3.4.5 Is off by default
+#### 3.5.5 Is off by default
 
 The `schemars` feature MUST NOT be enabled by default, and `schemars` MUST be an optional dependency of the `slcr` package, so that the `slcr` binary, and a program that uses the library without the feature, build without it.
 
@@ -2744,7 +2773,7 @@ The `schemars` feature MUST NOT be enabled by default, and `schemars` MUST be an
 `Cargo.toml` declares `schemars` as an optional dependency of the package, a feature of that name enables it and nothing else does, and the workspace declares no dependency on it.
 
 <a id="REQ-120"></a>
-#### 3.4.6 Describes a diff
+#### 3.5.6 Describes a diff
 
 The schema of a diff MUST accept every diff the library computes, with every kind of edit, field, place, list, relation, node, and warning, and MUST reject a diff with a field it doesn't name or a value of the wrong type.
 
