@@ -1,9 +1,8 @@
 //! The agent slice of section 9 of the SLCR design document: the smallest
 //! subgraph an agent needs to implement or verify one requirement R.
 //!
-//! [`members`](crate::slice::members) finds what `slice(R)` includes by
-//! querying the specification's graph ([`SpecGraph`](crate::query::SpecGraph)),
-//! and how much of each node it includes ([`Detail`](crate::slice::Detail)):
+//! [crate::slice_members()] returns what `slice(R)` includes as [Members],
+//! with how much of each Section and Requirement it includes ([Detail]):
 //!
 //! 1. R itself, in full.
 //! 2. R's containment ancestors, root to parent: bodies only.
@@ -18,11 +17,6 @@
 //! what R refines, and the descendants of what it depends on are left out.
 //! A nested requirement that doesn't refine R is not a refinement
 //! descendant, so it is left out too.
-//!
-//! Each closure is reached one edge at a time, until a step finds nothing
-//! new. A quantified pattern such as `-[:REFINES]->{1,}` would match once
-//! per path, and a DAG can have exponentially many paths between two nodes;
-//! a step at a time visits each node once.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,20 +26,37 @@ use slcr_gql::{Error, Params, Value, parse_query};
 use crate::query::{Cell, SpecGraph};
 use crate::spec::id::{DependencyId, RequirementId, TermId};
 
-/// How much of a node a slice includes. A node included for several
-/// reasons is included in the greatest detail any of them asks for.
+/// How much of a Section or Requirement a slice includes, from least to
+/// greatest. A node included for several reasons is included in the
+/// greatest detail any of them asks for.
+///
+/// At every detail the slice shows the node's title and body and names the
+/// Terms it uses, which is all a Section has. No detail brings in a node's
+/// children: each is included only if [Members] names it too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Detail {
-    /// The body only: a containment ancestor, or a requirement R refines.
+    /// The body only, without acceptance criteria: a containment ancestor,
+    /// or a requirement R refines.
     Body,
     /// The body and acceptance criteria, plus what the node depends on: a
     /// `dependsOn` target.
     Dependency,
-    /// Everything: R and its refinement descendants.
+    /// Everything, so also the rationale, the refinement, and what the node
+    /// refines: R and its refinement descendants.
     Full,
 }
 
-/// What the slice of one requirement includes.
+/// What the slice of one requirement includes: which nodes, and how much of
+/// each, but none of their content.
+///
+/// Two are equal when they are for the same requirement and include the
+/// same nodes in the same detail, whatever those nodes say. So comparing a
+/// requirement's members in two revisions of a specification finds the
+/// nodes that entered or left its slice, or are included in another
+/// detail, but not an edit to an included node's text.
+///
+/// The Glossary is among the nodes only if something the slice includes
+/// depends on it, though a slice shows its heading above any Term.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Members {
     requirement: RequirementId,
@@ -113,7 +124,10 @@ mod hop {
 
 /// What the slice of `requirement` includes from `graph`, which must hold
 /// it.
-pub async fn members(graph: &SpecGraph, requirement: RequirementId) -> Result<Members, Error> {
+pub(crate) async fn members(
+    graph: &SpecGraph,
+    requirement: RequirementId,
+) -> Result<Members, Error> {
     let own = BTreeSet::from([requirement.to_string()]);
     let descendants = reach(graph, &parse_query(hop::REFINERS)?, &own).await?;
     let refined = step(graph, &parse_query(hop::REFINED)?, &own).await?;
@@ -143,6 +157,11 @@ pub async fn members(graph: &SpecGraph, requirement: RequirementId) -> Result<Me
 
 /// Every node reachable from `start` by one or more steps of `hop`, which
 /// may include nodes in `start`.
+///
+/// It takes one edge at a time, until a step finds nothing new. A quantified
+/// pattern such as `-[:REFINES]->{1,}` would match once per path, and a DAG
+/// can have exponentially many paths between two nodes; a step at a time
+/// visits each node once.
 async fn reach(
     graph: &SpecGraph,
     hop: &Query,

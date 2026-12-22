@@ -493,6 +493,30 @@ tool = "cargo-insta"
 with = { target = "library", test = "diff::diffs_serialize_as_slcr_diff_writes_them" }
 
 [[validator]]
+requirement = "slcr/REQ-130"
+criterion = "AC-336"
+tool = "cargo-insta"
+with = { target = "library", test = "slice_members_name_each_included_node_and_its_detail" }
+
+[[validator]]
+requirement = "slcr/REQ-130"
+criterion = "AC-337"
+tool = "cargo-insta"
+with = { target = "library", test = "slice_members_are_the_nodes_the_slice_renders" }
+
+[[validator]]
+requirement = "slcr/REQ-130"
+criterion = "AC-338"
+tool = "cargo-insta"
+with = { target = "library", test = "slice_members_compare_between_revisions" }
+
+[[validator]]
+requirement = "slcr/REQ-130"
+criterion = "AC-339"
+tool = "cargo-insta"
+with = { target = "library", test = "slice_members_of_a_requirement_the_document_lacks_fail_as_slicing_does" }
+
+[[validator]]
 requirement = "slcr/REQ-106"
 criterion = "AC-266"
 tool = "cargo-insta-features"

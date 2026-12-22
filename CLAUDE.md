@@ -116,8 +116,8 @@ same code, and never anything of its own: a change to how the CLI reads,
 vets, renders, slices, queries, diffs, inits, installs, manages tools, or
 checks changes the library with it. `src/lib.rs` documents the surface; keep it small, and re-export what it
 needs rather than making modules public wholesale (`spec`, `query`, `vet`,
-`check`, and `diff` are public because their types are the data model or
-the reports).
+`check`, `diff`, and `slice` are public because their types are the data
+model or the reports).
 
 - `Format` (`parse`, `serialize`), `SlcrRequirementsDocument`,
   `UnvettedDocument`, and the `spec` types read and write documents.
@@ -132,6 +132,10 @@ the reports).
 - `render`, `slice`, and `query` produce what `slcr render`, `slcr slice`,
   and `slcr query --format json` (`Rows::to_json`) write; `query` takes an
   optional deadline (`SpecGraph::query_until`, see Queries).
+- `slice_members` returns what a requirement's slice includes, the
+  `slice::Members` that `slice` and `slice_html` render (see Slices). The
+  `slice` module is public for `Members` and `Detail` alone. `Members` holds
+  no content and isn't a JSON document, so it has no `Serialize` or schema.
 - `diff(base, proposed)` returns a `diff::Diff` (see Diffs), which
   serializes (`serde_json::to_string_pretty`) as `slcr diff --format json`
   writes it; `Diff::added` and `Diff::removed` diff a specification absent
@@ -921,9 +925,9 @@ Three layers, all run by `cargo make test` (the doc examples are run by
   exported. Where the CLI's output defines the answer, they run the real
   binary on the same files and compare bytes. Their validators are in
   `tests/library/.validators.slcr.toml`, with target `library`.
-  `main.rs` holds documents, vetting in memory, rendering, querying, and
-  manifests; `diff.rs` the diff of two specifications, compared with `slcr
-  diff --format json`, named `diff::<test>`;
+  `main.rs` holds documents, vetting in memory, rendering, slicing,
+  querying, and manifests; `diff.rs` the diff of two specifications,
+  compared with `slcr diff --format json`, named `diff::<test>`;
   `projects.rs` holds projects on disk kept apart from their
   code (`app` the SLCR directory, `repo` the project root, a workspace
   store `slcr` run there shares), named `projects::<test>` in validators;
